@@ -6,6 +6,22 @@ function person(c, x, y, s) {
   c.moveTo(x - 4 * s, y - 0.8 * s); c.lineTo(x, y - 2.4 * s); c.lineTo(x + 4 * s, y - 0.8 * s);
   c.moveTo(x, y + 2.4 * s); c.lineTo(x - 3 * s, y + 9 * s); c.moveTo(x, y + 2.4 * s); c.lineTo(x + 3 * s, y + 9 * s); c.stroke();
 }
+// Slim side-view plane for the landing / take-off pictograms (nose to the right, flat on the x axis): a thin fuselage,
+// one swept wing seen in perspective and a small tail fin. The caller tilts it. Thin on purpose: the original is light.
+const PLANE_TILT = 0.36, PLANE_DY = -1.0, PLANE_BAR = 1.7, PLANE_BAR_Y = 5.65;
+function slimPlane(c, lean = 0) {                                // lean: tips of the wing and the fin stand more upright
+  const L = 8.8, h = 0.8, wing = 2.8, fin = 2.1;                // half length, half thickness, wing / fin height
+  c.save(); c.lineWidth = 0.5;
+  c.beginPath();
+  c.moveTo(-L, -h * 0.85);                                      // fuselage: tapered tail, rounded nose
+  c.lineTo(-L * 0.35, -h); c.lineTo(L * 0.72, -h);
+  c.bezierCurveTo(L * 0.9, -h, L, -h * 0.5, L, 0);
+  c.bezierCurveTo(L, h * 0.5, L * 0.9, h, L * 0.72, h);
+  c.lineTo(-L * 0.25, h * 0.9); c.lineTo(-L, h * 0.45); c.closePath();
+  c.moveTo(L * 0.32, -h); c.lineTo(L * (lean * 0.6 - 0.12), -h - wing); c.lineTo(L * (lean * 0.6 - 0.36), -h - wing); c.lineTo(-L * 0.18, -h); c.closePath();   // wing
+  c.moveTo(-L * 0.55, -h); c.lineTo(L * (lean - 0.9), -h - fin); c.lineTo(L * (lean - 1.04), -h - fin); c.lineTo(-L, -h * 0.8); c.closePath();      // tail fin
+  c.fill(); c.stroke(); c.restore();
+}
 const ICONS = {
   deboard(c) {
     c.beginPath(); c.moveTo(-8, -9); c.lineTo(-8, 7); c.moveTo(-12.4, 2.6); c.lineTo(-8, 7.2); c.lineTo(-3.6, 2.6); c.stroke();
@@ -33,17 +49,13 @@ const ICONS = {
     c.quadraticCurveTo(-8.2, -1.4, -8.2, -3.6); c.lineTo(-8.2, -9); c.moveTo(-10.2, -9); c.lineTo(-10.2, 9.4); c.stroke();
     c.beginPath(); c.moveTo(11.6, 9.4); c.lineTo(11.6, -9); c.quadraticCurveTo(8.8, -7, 8.9, -0.6); c.lineTo(11.6, -0.6); c.stroke();   // knife
   },
-  takeoff(c) {
-    c.save(); c.translate(1.5, -1.5); c.rotate(0.78); c.scale(0.2, 0.2);
-    c.beginPath(); silhouette(c, { L: 64, S: 62, fw: 8.2, engW: 6 }); c.fill(); c.restore();
-    c.beginPath(); c.moveTo(-11, 10); c.lineTo(11, 10); c.stroke();
-    c.beginPath(); c.moveTo(-11, 6.6); c.lineTo(-4, 6.6); c.stroke();
+  takeoff(c) {                       // plane climbing away from the runway
+    c.translate(0.7, -0.9); c.save(); c.translate(0, PLANE_DY); c.rotate(-PLANE_TILT); slimPlane(c, 0.2); c.restore();
+    c.lineWidth = PLANE_BAR; c.beginPath(); c.moveTo(-8.6, PLANE_BAR_Y); c.lineTo(2.2, PLANE_BAR_Y); c.stroke();
   },
   landing(c) {                       // plane coming down to the runway (warning before a landing)
-    c.save(); c.translate(-1.5, -2.2); c.rotate(2.36); c.scale(0.22, 0.22);
-    c.beginPath(); silhouette(c, { L: 64, S: 62, fw: 8.2, engW: 6 }); c.fill(); c.restore();
-    c.beginPath(); c.moveTo(-9, 9.4); c.lineTo(9, 9.4); c.stroke();
-    c.beginPath(); c.moveTo(3.5, 6); c.lineTo(9, 6); c.stroke();
+    c.translate(-0.4, 0.35); c.save(); c.translate(0, PLANE_DY); c.rotate(PLANE_TILT); slimPlane(c); c.restore();
+    c.lineWidth = PLANE_BAR; c.beginPath(); c.moveTo(-2.2, PLANE_BAR_Y); c.lineTo(8.6, PLANE_BAR_Y); c.stroke();
   },
 };
 function drawIcon(c, name, size, color, lw = 2.1) {

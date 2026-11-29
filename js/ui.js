@@ -49,6 +49,8 @@ function drawSelection(c, s) {
 }
 
 // service hexagon with rainbow rim, icon and progress
+// the slim plane pictograms are wide and light, so they get a little more room inside a hexagon than the compact icons
+const hexIconSize = icon => (icon === 'landing' || icon === 'takeoff') ? 36 : 30;
 function drawServiceHex(c, sc, x, y, icon, frac, R = 36) {
   castShadow(c, k => hexPath(k, x, y, R, -Math.PI / 2), sc, 3, 4.5, 4, 0.4);
   c.save(); c.beginPath(); hexPath(c, x, y, R, -Math.PI / 2);
@@ -58,7 +60,7 @@ function drawServiceHex(c, sc, x, y, icon, frac, R = 36) {
   for (let i = 0; i < 6; i++) { c.beginPath(); c.moveTo(p[i][0], p[i][1]); c.lineTo(p[(i + 1) % 6][0], p[(i + 1) % 6][1]); c.strokeStyle = RAINBOW[i]; c.stroke(); }
   if (frac > 0) { const q = hexPts(x, y, R - 10); c.strokeStyle = 'rgba(0,0,0,0.35)'; c.lineWidth = 4.4; strokeFraction(c, q, 1);
     c.strokeStyle = '#8bff52'; c.lineWidth = 4.4; strokeFraction(c, q, frac); }
-  c.translate(x, y); drawIcon(c, icon, 30, '#ffffff', 2.2); c.restore();
+  c.translate(x, y); drawIcon(c, icon, hexIconSize(icon), '#ffffff', 2.2); c.restore();
 }
 
 // small icon that shows why the level was lost: black hexagon, red rim (same family as the landing warning)
@@ -68,7 +70,7 @@ function drawReasonHex(c, sc, x, y, icon, R = 36) {
   const g = c.createLinearGradient(x, y - R, x, y + R); g.addColorStop(0, '#191c24'); g.addColorStop(1, '#06070a');
   c.fillStyle = g; c.fill(); c.lineJoin = 'round'; c.lineWidth = 5; c.strokeStyle = '#ff3b30';
   c.beginPath(); hexPath(c, x, y, R - 2.6, -Math.PI / 2); c.stroke();
-  c.translate(x, y); drawIcon(c, icon, 30, '#ffffff', 2.2); c.restore();
+  c.translate(x, y); drawIcon(c, icon, hexIconSize(icon), '#ffffff', 2.2); c.restore();
 }
 
 // ---- HUD (screen px, logical 956 x 440) ------------------------------------------------------
@@ -124,7 +126,7 @@ function drawServiceIcons(c, sc) {
   c.strokeStyle = 'rgba(90,190,255,0.35)'; c.lineWidth = 1; c.beginPath(); c.moveTo(L.edge[5], 372); c.lineTo(L.edge[5], 410); c.stroke();     // line before the take-off icon
   names.forEach((n, i) => {
     const t = clamp((sc[i] - 1) / (PANEL_BIG - 1), 0, 1);
-    c.save(); c.translate(L.cx[i], PANEL_Y); drawIcon(c, n, PANEL_ICON * sc[i], mixRGB(PANEL_CYAN, PANEL_LIME, t), 2); c.restore();
+    c.save(); c.translate(L.cx[i], PANEL_Y); drawIcon(c, n, PANEL_ICON * sc[i] * (n === 'takeoff' ? 1.2 - 0.2 * t : 1), mixRGB(PANEL_CYAN, PANEL_LIME, t), 2); c.restore();     // the wide, light plane gets a bit more room
   });
   c.restore();
 }
@@ -154,15 +156,19 @@ function drawSizePicker(c, flash) {
   c.restore();
 }
 
-// warning before a landing (a sound plays with it): black hexagon, red outline, white landing icon; pinned to the bottom edge of the screen
+// warning before a landing (silent: only the blinking icon): dark hexagon with a thin double red outline and a slim white
+// landing pictogram, as in the original; pinned to the bottom edge of the screen
 function drawLandingWarning(c, x, y, R = 24) {
   c.save();
   c.beginPath(); hexPath(c, x, y, R, -Math.PI / 2);
-  c.shadowColor = 'rgba(255,59,48,0.7)'; c.shadowBlur = 14;
-  const g = c.createLinearGradient(x, y - R, x, y + R); g.addColorStop(0, '#191c24'); g.addColorStop(1, '#06070a');
+  c.shadowColor = 'rgba(255,74,26,0.55)'; c.shadowBlur = 11;
+  const g = c.createLinearGradient(x, y - R, x, y + R); g.addColorStop(0, '#1b2234'); g.addColorStop(1, '#0a0e18');
   c.fillStyle = g; c.fill(); c.shadowColor = 'transparent';
-  c.lineJoin = 'round'; c.lineWidth = 3.6; c.strokeStyle = '#ff3b30';
-  c.beginPath(); hexPath(c, x, y, R - 1.8, -Math.PI / 2); c.stroke();
-  c.translate(x, y); drawIcon(c, 'landing', 32, '#ffffff', 2.1);
+  c.lineJoin = 'round';
+  c.lineWidth = 2.4; c.strokeStyle = '#ff4a1f';
+  c.beginPath(); hexPath(c, x, y, R - 1.2, -Math.PI / 2); c.stroke();
+  c.lineWidth = 1.7; c.strokeStyle = 'rgba(255,74,31,0.9)';
+  c.beginPath(); hexPath(c, x, y, R - 5.0, -Math.PI / 2); c.stroke();
+  c.translate(x, y); drawIcon(c, 'landing', 29, '#ffffff', 2);
   c.restore();
 }
