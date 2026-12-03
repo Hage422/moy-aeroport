@@ -3,6 +3,9 @@ let G = null;                                                 // the running lev
 const rand = (a, b) => a + Math.random() * (b - a);
 const planeLen = p => TYPES[p.T].L;
 const WARN_LEAD = 2.2;                                        // the landing warning appears this many seconds before the plane is spawned below the screen
+// The landing sound is one long sample that ends with the touch-down, so it has to start well before the plane appears (see audio.js).
+const landV = ls => 430 - 70 * ls / LAND.sTouch;                // speed of a landing plane before the touch (see stepLand)
+const timeToTouch = ls => ls >= LAND.sTouch ? 0 : LAND.sTouch / 70 * Math.log(landV(ls) / 360);   // seconds until the wheels touch, from path position ls
 const SVC_VEH = { deboard: ['stairs', 'bus'], board: ['stairs', 'bus'], baggage: ['train'], fuel: ['fuel'], catering: ['cater'] };
 const TURN_RATE = 1.7, TAXI_V = 185, PUSH_V = 55;
 
@@ -25,7 +28,7 @@ function newGame(n) {
   const g = {
     n, def, diff, upg: Object.assign({}, SAVE.upg), t: 0, over: null, overT: 0, money: SAVE.money, earned: 0, score: 0,
     left: { S: def.plan.S || 0, M: def.plan.M || 0, L: def.plan.L || 0 }, planes: [], vehicles: [], stands: {}, bridges: {},
-    waiting: null, holdOwner: null, beaconLeft: 5, nextId: 1, vid: 1, sel: null, picker: null, toast: null, si: 0, winT: -1, hint: '', lastTake: 0, anim: 0, glow: null,
+    waiting: null, holdOwner: null, beaconLeft: 5, nextId: 1, vid: 1, sel: null, picker: null, toast: null, si: 0, winT: -1, hint: '', lastTake: 0, anim: 0, glow: null, takeSndT: 0, takeSndEnd: 0,
   };
   g.sched = makeSchedule(def, diff);
   g.lastArr = g.sched.length ? g.sched[g.sched.length - 1].t : 0;
@@ -44,11 +47,12 @@ function stepGame(dt) {
 
   const e = g.sched[g.si];                                   // next landing
   if (e) {
-    if (!e.warned && g.t >= e.t - WARN_LEAD) e.warned = true;  // the red blinking icon announces a landing; no sound (the player asked to remove it)
+    if (!e.warned && g.t >= e.t - WARN_LEAD) e.warned = true;  // the red blinking icon announces a landing; no beep (the player asked to remove it)
+    if (!e.snd && g.t >= e.t + timeToTouch(0) - SND.LAND_PRE) { e.snd = true; e.sndH = SND.landing(e.t + timeToTouch(0) - g.t); }   // the engine sound of the approach
     if (g.t >= e.t) {
       const busy = g.waiting || g.planes.some(p => p.st === 'land');
       if (busy && g.upg.beacon && g.beaconLeft > 0) {          // radio beacon: the runway is not free yet, postpone this landing
-        g.beaconLeft--; e.t += 9; e.warned = false; SND.play('beacon');
+        g.beaconLeft--; e.t += 9; e.warned = false; e.snd = false; if (e.sndH) SND.stopLong(0.15, e.sndH); e.sndH = null; SND.play('beacon');
         g.toast = { text: 'Радиомаяк отложил посадку · осталось ' + g.beaconLeft, t: 3 };
       } else { spawnLanding(e); g.si++; }
     }
@@ -78,9 +82,22 @@ function stepGame(dt) {
   updateHint();
 }
 
+function takeSound() {                                       // the take-off sound is one fixed sample that starts 1.5 s after the roll begins; a take-off during it stays silent (as in the original)
+  const g = G; if (g.t < g.takeSndEnd) return;
+  g.takeSndT = g.t + 1.5; g.takeSndEnd = g.takeSndT + SND.TAKE_LEN; SND.takeoff(1.5);
+}
+
+function resumeSounds() {                                    // a pause cuts the long sounds: bring back those that should still be playing
+  const g = G; if (!g || g.over) return;
+  const e = g.sched[g.si];
+  if (e && e.snd) e.sndH = SND.landing(e.t + timeToTouch(0) - g.t);
+  for (const p of g.planes) if (p.st === 'land' && !p.touched) p.sndH = SND.landing(timeToTouch(p.ls));
+  if (g.t < g.takeSndEnd) SND.takeoff(g.takeSndT - g.t);
+}
+
 function spawnLanding(e) {
   const p = { id: G.nextId++, T: e.T, liv: e.liv, st: 'land', x: 2155, y: 1450, hd: 0, alt: 1, v: 430, ls: 0, stand: null, svcIdx: 0, svc: null, patience: 0,
-    pmax: G.def.patience * DIFF_PATIENCE[G.diff], legs: null, li: 0, ls2: 0, tPark: 0, ready: false, touched: false, freed: false, holdT: 0 };
+    pmax: G.def.patience * DIFF_PATIENCE[G.diff], legs: null, li: 0, ls2: 0, tPark: 0, ready: false, touched: false, freed: false, holdT: 0, sndH: e.sndH || null };
   G.planes.push(p); return p;
 }
 
@@ -91,7 +108,7 @@ function stepLand(p, dt) {
   p.ls = Math.min(len, p.ls + v * dt); p.v = v;
   const q = pathAt(path, p.ls); p.x = q[0]; p.y = q[1]; p.hd = q[2];
   p.alt = p.ls < sT ? clamp((sT - p.ls) / (sT - LAND.sScreen), 0, 1) : 0;
-  if (!p.touched && p.ls >= sT) { p.touched = true; SND.play('touch'); SND.play('engineLand'); }
+  if (!p.touched && p.ls >= sT) { p.touched = true; SND.touchdown(p.sndH); p.sndH = null; }
   const w = G.waiting;
   if (w && p.ls > sT && Math.hypot(p.x - w.x, p.y - w.y) < (planeLen(p) + planeLen(w)) * 0.5 * 0.88) { loseGame('crash', w, 'Самолёт не успел освободить полосу!'); return; }
   if (len - p.ls < 0.6) {
@@ -221,7 +238,7 @@ function departPlane(p) {
 function stepHold(p, dt) {
   p.holdT += dt;
   const busy = G.planes.some(q => q.st === 'takeoff' && q.y > 430);
-  if (p.holdT > 1.6 && !busy) { p.st = 'takeoff'; p.v = 0; p.lifted = false; G.holdOwner = null; SND.play('engineTake'); }
+  if (p.holdT > 1.6 && !busy) { p.st = 'takeoff'; p.v = 0; p.lifted = false; G.holdOwner = null; takeSound(); }
 }
 function stepTakeoff(p, dt) {
   p.v = Math.min(590, p.v + 205 * dt); p.y -= p.v * dt; p.x = TAKEOFF.x; p.hd = 0;
@@ -317,7 +334,7 @@ function pickSize(sz) {
 // ---- end of the level -------------------------------------------------------------------------
 function loseGame(reason, p, text) {
   if (G.over) return;
-  G.over = { win: false, reason, text, standId: p && p.stand, wx: p && p.x, wy: p && p.y }; G.overT = 0; G.sel = null; G.picker = null; SND.play('lose');
+  SND.stopLong(0.3); G.over = { win: false, reason, text, standId: p && p.stand, wx: p && p.x, wy: p && p.y }; G.overT = 0; G.sel = null; G.picker = null; SND.play('lose');
 }
 function winGame() {
   if (G.over) return;
@@ -326,7 +343,7 @@ function winGame() {
   const before = SAVE.lv[g.n] || { stars: 0, score: 0 };
   SAVE.lv[g.n] = { stars: Math.max(before.stars, stars), score: Math.max(before.score, g.score) };
   SAVE.money = g.money; writeSave();
-  g.over = { win: true, stars, reward: g.earned, time }; g.overT = 0; g.sel = null; g.picker = null; SND.play('win');
+  SND.stopLong(0.3); g.over = { win: true, stars, reward: g.earned, time }; g.overT = 0; g.sel = null; g.picker = null; SND.play('win');
 }
 
 // ---- tutorial hints (level 1) ------------------------------------------------------------------

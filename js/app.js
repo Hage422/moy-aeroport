@@ -21,7 +21,7 @@ function fitCanvas() {                                      // the 956 x 440 pic
 }
 function toLogical(e) { const r = APP.canvas.getBoundingClientRect(); return [(e.clientX - r.left) * 956 / r.width, (e.clientY - r.top) * 440 / r.height]; }
 function captureSnap() { releaseSnap(APP.snap); const s = newCanvas(APP.W, APP.H); s.getContext('2d').drawImage(APP.canvas, 0, 0); APP.snap = s; }
-function setScreen(name, confirm) { APP.screen = name; APP.confirm = confirm || null; APP.dirty = true; APP.blit = true; APP.dyn = false; HITS = []; }
+function setScreen(name, confirm) { if (name !== 'game') SND.stopLong(); APP.screen = name; APP.confirm = confirm || null; APP.dirty = true; APP.blit = true; APP.dyn = false; HITS = []; }
 
 // ---- level flow -----------------------------------------------------------------------------------
 function startLevel(n) {
@@ -30,7 +30,7 @@ function startLevel(n) {
   setScreen('game'); APP.last = 0;
 }
 function pauseGame() { if (APP.screen !== 'game') return; captureSnap(); APP.ptr.clear(); APP.pinch = null; setScreen('pause'); }
-function resumeGame() { setScreen('game'); APP.last = 0; }
+function resumeGame() { setScreen('game'); APP.last = 0; resumeSounds(); }
 function leaveLevel() { G = null; setScreen('main'); }
 
 // ---- menu actions -----------------------------------------------------------------------------------
