@@ -47,7 +47,10 @@ const roar = (t0, t1) => ROAR.map(([lo, hi, db]) => [[['highpass', lo], ['highpa
 const LAND_HISS = [                                                    // [filters, loudness, amplitude]: two swells that peak about 3 and 2 s before the touch
   [[['bandpass', 2700, 2.5], ['lowpass', 3300]], [[-5.9, 0.05], [-5.2, 0.3], [-4.6, 0.55], [-4, 0.78], [-2.75, 1], [-2.25, 0.88], [-1.75, 0.55], [-1.25, 0.25], [-0.75, 0.06], [-0.35, 0]], 0.36],
   [[['highpass', 3000], ['lowpass', 5800], ['lowpass', 5800]], [[-4.25, 0], [-3.75, 0.2], [-3.25, 0.3], [-2.75, 0.54], [-2.25, 0.83], [-1.75, 1], [-1.35, 0.6], [-0.95, 0.2], [-0.65, 0]], 0.33],
-].map(([ch, g, a]) => [ch, touchTime(g), a]).concat(roar(-LAND_PRE, 0));   // ...and the roar of the engines before the touch
+].map(([ch, g, a]) => [ch, touchTime(g), a]).concat(roar(-LAND_PRE, 0), [      // ...and the roar of the engines before the touch
+  [[['highpass', 5000], ['highpass', 5000], ['lowpass', 6500], ['lowpass', 6500]],                               // plus a bright rush of air (5 - 6.5 kHz) that swells about 4 to 2 s before the touch
+   [[-4.6, 0], [-4.3, 0.35], [-4, 0.42], [-3.75, 0.67], [-3.5, 0.84], [-3.25, 1], [-3, 0.88], [-2.75, 0.89], [-2.5, 0.81], [-2.25, 0.59], [-2, 0.37], [-1.75, 0.31], [-1.5, 0.1], [-1.2, 0]], 0.75],
+]);
 const LAND_DOWN = {                                                    // after the touch (seconds from the touch)
   whines: [
     [[[0, 1760], [0.06, 1780], [0.12, 1850]], [[0, 0.9], [0.06, 0.6], [0.12, 0]], 0.039],                           // tyre squeak (it starts just before the touch, see LAND_WHINES)
