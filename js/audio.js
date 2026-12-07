@@ -8,7 +8,7 @@
 // Loudness numbers are in the scale of the measurements; LVL brings them down to a comfortable level.
 const touchTime = pts => pts.map(p => [p[0] - 0.95, p[1]]);
 const LAND_PRE = 6.85;                                                 // the approach sound lasts this long before the touch
-const LVL = 0.186, LAND_LVL = LVL * 1.3, TAKE_LVL = LVL;                // overall loudness (the landing is a little quieter than the take-off, as in the original)
+const LVL = 0.186, LAND_LVL = LVL * 1.4, TAKE_LVL = LVL;                // overall loudness (the landing's deep rumble hardly plays on a phone speaker, so it is set a little louder)
 const LAND_WHINES = [                                                  // [frequency Hz, loudness 0..1, amplitude]
   [[[-5.9, 1770], [-4.9, 1745], [-3, 1730], [-2, 1700], [-1, 1620], [0, 1550], [0.7, 1480], [0.95, 1440]], [[-5.9, 0], [-5.8, 0.68], [-4, 0.7], [-3, 0.9], [-1.5, 1], [0, 1], [0.55, 0.87], [0.95, 0]], 0.054],
   [[[-5.9, 3560], [-5.3, 3550], [-4, 3520], [-3, 3470], [-2, 3420], [-0.8, 3300], [0, 3140], [0.7, 3000], [0.95, 2950]], [[-5.9, 0], [-5.4, 0], [-5.2, 0.9], [-3.5, 0.85], [-1.5, 1], [0, 1], [0.4, 0.5], [0.7, 0.45], [0.95, 0]], 0.0266],
@@ -18,31 +18,59 @@ const LAND_WHINES = [                                                  // [frequ
   [[[-1.75, 4400], [-1.3, 4220], [-0.5, 4100], [0, 3950], [0.5, 3800], [0.95, 3720]], [[-1.8, 0], [-1.5, 1], [-0.5, 1], [0.6, 0.9], [0.95, 0]], 0.0185],
   [[[-0.8, 4950], [0, 4750], [0.7, 4450], [0.95, 4380]], [[-0.9, 0], [-0.6, 1], [0, 0.9], [0.6, 0.7], [0.95, 0]], 0.010],
   [[[-5.2, 4390], [-2.5, 4380]], [[-5.3, 0], [-5, 1], [-3, 1], [-2.5, 0]], 0.008],
+  [[[0.85, 1810], [0.95, 1760]], [[0.85, 0], [0.87, 0.9], [0.95, 0.9]], 0.039],                                       // the tyre squeak starts a moment before the touch
 ].map(([f, g, a]) => [touchTime(f), touchTime(g), a]);
+// The roar of the engines: eight octave bands of noise (40 Hz - 10 kHz), each with its loudness in dB over time (seconds from the touch).
+// A deep rumble switches on about 3.5 s before the touch, peaks at the touch and takes some 6 s to die away; above 600 Hz a wide rushing noise bursts out at the touch.
+const ROAR_T = [-6.85, -6, -5.5, -5, -4.5, -4, -3.65, -3.4, -3, -2.5, -2, -1.5, -1, -0.5, 0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.8];
+const ROAR = [                                                         // [from Hz, to Hz, dB at the times above]
+  [40, 80, [-34, -14, -8, -11, -13, -13, -8, 1, 6, 10, 14, 15, 14, 12, 11, 13, 15, 15, 14, 12, 9, 3, -4, -11, -15, -20, -25, -34]],
+  [80, 160, [-17, -5, 0, 2, 3, 3, 4, 7, 11, 14, 16, 18, 19, 20, 20, 19, 18, 18, 16, 15, 14, 14, 12, 11, 10, 9, 3, -11]],
+  [160, 320, [-14, -1, 7, 9, 9, 8, 8, 9, 10, 12, 12, 11, 9, 7, 4, 3, 5, 4, 2, 2, 4, 4, 3, 3, 2, 2, -4, -20]],
+  [320, 640, [-31, -20, -13, -10, -10, -11, -11, -10, -8, -6, -3, 2, 4, 4, 2, 2, 2, 2, 1, -1, -5, -9, -12, -14, -16, -17, -21, -32]],
+  [640, 1280, [-46, -46, -46, -46, -45, -43, -39, -33, -24, -14, -7, -5, -3, -3, -3, -1, 0, 0, -1, -2, -3, -4, -6, -10, -17, -25, -33, -41]],
+  [1280, 2560, [-40, -43, -47, -49, -49, -49, -49, -48, -45, -38, -32, -28, -26, -22, -14, -8, -7, -7, -7, -8, -10, -12, -14, -14, -15, -15, -22, -41]],
+  [2560, 5120, [-45, -44, -44, -43, -43, -43, -43, -44, -45, -44, -33, -22, -17, -19, -22, -18, -12, -11, -12, -14, -16, -16, -17, -18, -18, -19, -26, -44]],
+  [5120, 10240, [-47, -47, -48, -48, -48, -48, -48, -48, -47, -44, -34, -26, -25, -25, -25, -26, -29, -29, -26, -26, -26, -25, -25, -25, -25, -25, -31, -47]],
+];
+const dbCurve = (db, t0, t1) => {                                      // dB values -> gain points between t0 and t1 (extra points keep the fades smooth in dB)
+  const val = t => { let i = 1; while (i < ROAR_T.length - 1 && t > ROAR_T[i]) i++; return db[i - 1] + (db[i] - db[i - 1]) * (t - ROAR_T[i - 1]) / (ROAR_T[i] - ROAR_T[i - 1]); };
+  const ts = [t0, ...ROAR_T.filter(t => t > t0 && t < t1), t1], out = [[t0, 10 ** (val(t0) / 20)]];
+  for (let i = 1; i < ts.length; i++) {
+    const a = val(ts[i - 1]), b = val(ts[i]), n = Math.ceil(Math.abs(b - a) / 3);
+    for (let k = 1; k < n; k++) out.push([ts[i - 1] + (ts[i] - ts[i - 1]) * k / n, 10 ** ((a + (b - a) * k / n) / 20)]);
+    out.push([ts[i], 10 ** (b / 20)]);
+  }
+  return out;
+};
+const roar = (t0, t1) => ROAR.map(([lo, hi, db]) => [[['highpass', lo], ['highpass', lo], ['lowpass', hi], ['lowpass', hi]], dbCurve(db, t0, t1), 1]);
 const LAND_HISS = [                                                    // [filters, loudness, amplitude]: two swells that peak about 3 and 2 s before the touch
   [[['bandpass', 2700, 2.5], ['lowpass', 3300]], [[-5.9, 0.05], [-5.2, 0.3], [-4.6, 0.55], [-4, 0.78], [-2.75, 1], [-2.25, 0.88], [-1.75, 0.55], [-1.25, 0.25], [-0.75, 0.06], [-0.35, 0]], 0.36],
   [[['highpass', 3000], ['lowpass', 5800], ['lowpass', 5800]], [[-4.25, 0], [-3.75, 0.2], [-3.25, 0.3], [-2.75, 0.54], [-2.25, 0.83], [-1.75, 1], [-1.35, 0.6], [-0.95, 0.2], [-0.65, 0]], 0.33],
-].map(([ch, g, a]) => [ch, touchTime(g), a]);
+].map(([ch, g, a]) => [ch, touchTime(g), a]).concat(roar(-LAND_PRE, 0));   // ...and the roar of the engines before the touch
 const LAND_DOWN = {                                                    // after the touch (seconds from the touch)
   whines: [
-    [[[0, 1780], [0.2, 1780]], [[0, 0], [0.01, 1], [0.12, 0.6], [0.2, 0]], 0.057],                                  // tyre squeak
+    [[[0, 1760], [0.06, 1780], [0.12, 1850]], [[0, 0.9], [0.06, 0.6], [0.12, 0]], 0.039],                           // tyre squeak (it starts just before the touch, see LAND_WHINES)
     [[[0.03, 2800], [0.1, 2800]], [[0.03, 0], [0.05, 1], [0.1, 0]], 0.02],
-    [[[0, 1000], [0.6, 1050]], [[0, 0], [0.05, 0.2], [0.35, 0.3], [0.45, 1], [0.6, 1], [0.63, 0]], 0.07],            // the 1 kHz hum before the second bump
-    [[[0.35, 2150], [0.5, 2130], [0.6, 1950]], [[0.33, 0], [0.38, 1], [0.58, 1], [0.62, 0]], 0.077],
-    [[[0, 105], [0.3, 52]], [[0, 0], [0.01, 1], [0.3, 0]], 0.05],                                                    // low thump
+    [[[0.28, 1050], [0.42, 1055]], [[0.28, 0], [0.31, 1], [0.41, 1], [0.45, 0]], 0.045],                             // a short 1 kHz hum and its octave: the second bump
+    [[[0.33, 2150], [0.42, 2150]], [[0.32, 0], [0.36, 1], [0.4, 1], [0.44, 0]], 0.03],
+    [[[0.45, 1900], [0.48, 1870], [0.52, 1890]], [[0.44, 0], [0.47, 1], [0.5, 1], [0.54, 0]], 0.03],
+    [[[0, 105], [0.3, 52]], [[0, 0], [0.01, 1], [0.3, 0]], 0.03],                                                    // low thump
   ],
   hiss: [
     [[['highpass', 1000], ['lowpass', 6000]], [[0.565, 0], [0.57, 1], [0.62, 0.3], [0.7, 0]], 0.16],                 // second bump
-    [[['highpass', 1000], ['lowpass', 3500]], [[0, 0], [0.15, 0.5], [0.8, 0.4], [1.6, 0.25], [2.3, 0.12], [3, 0]], 0.12],  // faint roll-out hiss
+    ...roar(0, 6.8),                                                                                                 // the roar goes on and dies away
   ],
-  len: 3,
+  len: 6.8,
 };
 const TAKE_LEN = 12.7;                                                 // the take-off sample is about this long (counted from the noise onset)
 const TAKE_LOW = [[0, 0], [0.035, 1], [7.5, 1], [9, 0.63], [11, 0.5], [12.5, 0]], TAKE_HIGH = [[0, 0], [0.035, 1], [7.5, 1], [9, 0.4], [11, 0]];
 const TAKE_HISS = [                                                    // the engine noise: switches on in a flash, stays level, fades after 7.5 s; the lower band lingers longer
-  [[['highpass', 300], ['highpass', 300], ['lowpass', 2000]], TAKE_LOW, 0.485],                                          // the body of the hiss, up to 2 kHz
-  [[['highpass', 560], ['highpass', 560], ['lowpass', 860, 6], ['lowpass', 860], ['lowpass', 860], ['lowpass', 860]], TAKE_LOW, 1.8],   // the rumble: a hump around 800 Hz
-  [[['highpass', 2000], ['lowpass', 5400], ['lowpass', 5400]], TAKE_HIGH, 0.485],                                        // the bright part, which ends at about 6 kHz
+  [[['highpass', 98], ['highpass', 98], ['lowpass', 258], ['lowpass', 258]], TAKE_LOW, 1.94],                            // the deep body: a shelf that starts at about 100 Hz
+  [[['highpass', 311], ['highpass', 311], ['lowpass', 450], ['lowpass', 450]], TAKE_LOW, 1.79],                          // body, 300-450 Hz
+  [[['highpass', 760], ['highpass', 760], ['lowpass', 814, 12], ['lowpass', 814], ['lowpass', 814], ['lowpass', 814]], TAKE_LOW, 1.8],  // the narrow hump at about 800 Hz
+  [[['highpass', 1040], ['highpass', 1040], ['lowpass', 2470]], TAKE_LOW, 0.79],                                         // body, 1-2.5 kHz
+  [[['highpass', 2000], ['lowpass', 7500], ['lowpass', 7500]], TAKE_HIGH, 0.111],                                        // the bright part, which fades out towards 10 kHz
 ];
 const TAKE_GATE = [[0.8, 0], [0.85, 1], [1.65, 1], [1.7, 0], [3, 0], [3.05, 0.72], [3.45, 0.72], [3.5, 0], [4.1, 0], [4.15, 0.62], [4.85, 0.62], [4.9, 0]];
 const TAKE_WHINES = [
