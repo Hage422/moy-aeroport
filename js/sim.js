@@ -222,7 +222,7 @@ function updateService(p, dt) {
     const needBridge = (sv.k === 'deboard' || sv.k === 'board') && s.kind === 'jet';
     if (sv.veh.every(v => v.phase !== 'in') && (!needBridge || G.bridges[s.id].f >= 0.999)) { sv.st = 'work'; sv.t = 0; }
   } else if (sv.t += dt, sv.t >= sv.dur) {
-    sv.veh.forEach(v => { v.phase = 'out'; });
+    sv.veh.forEach(vehicleLeave);
     p.svc = null; p.svcIdx++;
     p.patience = Math.min(p.pmax, p.patience + p.pmax * 0.4);
     SND.play('done');
@@ -255,40 +255,24 @@ function tookOff(p) {
 }
 
 // ---- vehicles ---------------------------------------------------------------------------------
-function dockPose(kind, s, T) {
-  const a = [Math.sin(s.hd), -Math.cos(s.hd)], r = [-a[1], a[0]], L = T.L, fw = T.fw;
-  const at = (al, lat) => [s.x + a[0] * al + r[0] * lat, s.y + a[1] * al + r[1] * lat], toR = hdOf(r[0], r[1]);
-  switch (kind) {
-    case 'stairs': return { p: at(0.30 * L, -(fw / 2 + 21.6)), hd: toR };
-    case 'bus':    return { p: at(0.30 * L, -(fw / 2 + 52)), hd: s.hd };
-    case 'train':  return { p: at(-0.10 * L, fw / 2 + 34), hd: toR };
-    case 'fuel':   return { p: at(-0.05 * L, fw / 2 + 25), hd: s.hd };
-    default:       return { p: at(-0.30 * L, -(fw / 2 + 26)), hd: toR };       // cater
-  }
-}
+// Every vehicle drives nose first along the legs of its route (net.js, vehicleRoute); a leg with gear -1 is driven backwards.
 function spawnVehicle(p, kind, delay) {
-  const s = standById(p.stand), pose = dockPose(kind, s, TYPES[p.T]), base = vehicleBase(s);
-  let best = Math.max(0, base.length - 26), bd = 1e9;
-  for (let i = Math.max(0, base.length - 26); i < base.length; i++) { const d = Math.hypot(base[i][0] - pose.p[0], base[i][1] - pose.p[1]); if (d < bd) { bd = d; best = i; } }
-  const pts = base.slice(0, best + 1); pts.push(pose.p);
-  const path = makePath(pts);
-  const v = { id: G.vid++, k: kind, stand: s.id, path, s: 0, x: pts[0][0], y: pts[0][1], hd: path.tan[0], dockHd: pose.hd, v: 0, phase: 'in', wait: delay, dead: false };
+  const s = standById(p.stand), rt = vehicleRoute(s, kind, TYPES[p.T]), P = rt.inPath;
+  const v = { id: G.vid++, k: kind, stand: s.id, rt, legs: [{ path: P, gear: 1 }], li: 0, s: 0, x: P.pts[0][0], y: P.pts[0][1], hd: P.tan[0], v: 0, phase: 'in', wait: delay, dead: false };
   G.vehicles.push(v); return v;
 }
+function vehicleLeave(v) { v.phase = 'out'; v.legs = v.rt.out; v.li = 0; v.s = 0; v.v = 0; }      // service done: back out or pull away, then drive home
 function stepVehicle(v, dt) {
-  const L = v.path.len;
   if (v.wait > 0) { v.wait -= dt; return; }
-  if (v.phase === 'in') {
-    const rem = L - v.s, vt = Math.min(210, Math.max(24, Math.sqrt(2 * 160 * rem)));
-    v.v += clamp(vt - v.v, -300 * dt, 150 * dt); v.s = Math.min(L, v.s + v.v * dt);
-    const q = pathAt(v.path, v.s, _tmp), want = rem < 38 ? v.dockHd : q[2];
-    v.x = q[0]; v.y = q[1]; v.hd += clamp(angDiff(v.hd, want), -5 * dt, 5 * dt);
-    if (L - v.s < 0.2) { v.phase = 'work'; v.v = 0; v.hd = v.dockHd; }
-  } else if (v.phase === 'out') {
-    v.v += clamp(200 - v.v, -300 * dt, 140 * dt); v.s = Math.max(0, v.s - v.v * dt);
-    const q = pathAt(v.path, v.s, _tmp);
-    v.x = q[0]; v.y = q[1]; v.hd += clamp(angDiff(v.hd, q[2] + Math.PI), -5 * dt, 5 * dt);
-    if (v.s <= 0.2) v.dead = true;
+  if (v.phase === 'work') return;
+  const leg = v.legs[v.li], P = leg.path, L = P.len;
+  v.v += clamp(pathLimit(P, v.s) - v.v, -300 * dt, 190 * dt); v.s = Math.min(L, v.s + v.v * dt);
+  const q = pathAt(P, v.s, _tmp);
+  v.x = q[0]; v.y = q[1]; v.hd = leg.gear < 0 ? q[2] + Math.PI : q[2];
+  if (L - v.s < 0.2) {
+    if (v.li + 1 < v.legs.length) { v.li++; v.s = 0; v.v = 0; v.wait = 0.2; }                    // a short stop between backing up and driving off
+    else if (v.phase === 'in') { v.phase = 'work'; v.v = 0; }
+    else v.dead = true;
   }
 }
 

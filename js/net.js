@@ -185,9 +185,75 @@ function vehicleRoutePts(s) {
   if (lx === LANES.V0) return { pts: [TERM_EXIT.V1, [LANES.V1, MID_Y], [lx, MID_Y], [lx, my]], radii: [0, 60, 60, 0], lead: L.arrive };
   return { pts: [TERM_EXIT.V3, [LANES.V3, MID_Y], [lx, MID_Y], [lx, my]], radii: [0, 60, 60, 0], lead: L.arrive };
 }
+
+// ---- vehicles: approach and departure --------------------------------------------------------
+// A vehicle always drives nose first: its heading is the tangent of its path (turned by 180 degrees while it reverses).
+// In:  road -> corner -> straight line along the plane -> corner -> short straight into the dock.
+// Out: a vehicle docked at right angles to the plane backs out straight and swings away with a quarter turn onto the line;
+//      a vehicle docked alongside pulls forward in a U-turn away from the plane; then the same roads back to the terminal.
+const vUnit = h => [Math.sin(h), -Math.cos(h)];
+const vCross = (a, b) => a[0] * b[1] - a[1] * b[0];            // > 0: b lies to the right of a (screen y points down)
+// arc of radius R from p (heading h): ang > 0 turns right, ang < 0 turns left; returns the points after p
+function arcPts(p, h, R, ang, step = VSTEP) {
+  const s = ang > 0 ? 1 : -1, c = [p[0] + s * R * Math.cos(h), p[1] + s * R * Math.sin(h)], n = Math.max(3, Math.ceil(Math.abs(ang) * R / step)), out = [];
+  for (let k = 1; k <= n; k++) { const hh = h + ang * k / n; out.push([c[0] - s * R * Math.cos(hh), c[1] - s * R * Math.sin(hh)]); }
+  return out;
+}
+// where a vehicle stops: [place along the plane (fraction of its length), side (-1 left / +1 right), distance of its centre from the fuselage edge, at right angles to the plane]
+const VEH_DOCK = { stairs: [0.30, -1, 21.6, true], bus: [0.30, -1, 52, false], train: [-0.10, 1, 34, true], fuel: [-0.05, 1, 25, false], cater: [-0.30, -1, 26, true] };
+const VEH_VMAX = 210, VEH_VBACK = 85, VEH_VOUT = 200, VEH_ALAT = 1100, VSTEP = 2.5;     // top speeds (world units / s) and the sideways acceleration that slows a vehicle in corners
 const _vrCache = {};
-function vehicleBase(s) {                       // path terminal -> stand mouth -> into the stand (cached)
-  if (_vrCache[s.id]) return _vrCache[s.id];
-  const r = vehicleRoutePts(s), road = fillet(r.pts, r.radii);
-  return (_vrCache[s.id] = road.concat(r.lead.slice(1)));
+const pointInPoly = (p, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+// -> { inPath, out: [{ path, gear }], D, hd }; gear -1 = reversing
+function vehicleRoute(s, kind, T) {
+  const key = s.id + kind + T.key; if (_vrCache[key]) return _vrCache[key];
+  const R = Math.round(VEHICLES[kind].L * (kind === 'train' ? 0.32 : 0.4)), Rb = Math.min(R, 16), sp = VEH_DOCK[kind], sg = sp[1], perp = sp[3];   // corner radius; radius of the swing-out after backing up
+  const a = vUnit(s.hd), r = [Math.cos(s.hd), Math.sin(s.hd)];                            // along the plane (nose) and to its right
+  const at = (al, lat) => [s.x + a[0] * al + r[0] * lat, s.y + a[1] * al + r[1] * lat];
+  const alD = sp[0] * T.L, latD = sg * (T.fw / 2 + sp[2]), D = at(alD, latD), o = [sg * r[0], sg * r[1]], toward = [-o[0], -o[1]];   // o: away from the plane
+  const base = vehicleRoutePts(s), road = base.pts.slice(0, -1), rad = base.radii.slice(0, -1), rev = arr => arr.slice().reverse();
+  let inPts, legs;
+  // perpendicular dock: straight line -> quarter turn -> short straight to D; leaving: back out, then a quarter turn onto the line again
+  const perpDock = (rd, rr, w, P, Q) => {
+    const hw = hdOf(w[0], w[1]), ts = vCross(w, toward) > 0 ? 1 : -1, A = fillet(rd.concat([P]), rr.concat([0]), VSTEP);
+    const Q2 = [Q[0] - (Rb + 4) * toward[0], Q[1] - (Rb + 4) * toward[1]], Q3 = [Q[0] - Rb * toward[0], Q[1] - Rb * toward[1]];       // backs up to Q2, drives 4 straight to Q3, then swings away
+    inPts = A.concat(arcPts(P, hw, R, ts * Math.PI / 2), [D]);
+    legs = [{ pts: [D, Q2], gear: -1 }, { pts: [Q2, Q3].concat(arcPts(Q3, hdOf(toward[0], toward[1]), Rb, ts * Math.PI / 2), rev(A)), gear: 1 }];
+  };
+  if ((s.lane === 'V0' || s.lane === 'V4') && o[1] < -0.5 && D[1] - MID_Y < 100) {
+    // the dock lies just below the middle road (L1, R1): leave that road directly instead of going round the lane
+    const rd = road.slice(0, 2), rr = rad.slice(0, 2), w0 = Math.sign(road[2][0] - road[1][0]), w = [w0, 0];
+    if (perp) perpDock(rd, rr, w, [D[0] - R * w0, MID_Y], [D[0], MID_Y]);
+    else {
+      const leg = D[1] - MID_Y, Rs = Math.min(R, 0.49 * leg), xa = D[0] - w0 * (Rs + 12), Ru = leg / 2, ts = vCross(w, o) > 0 ? 1 : -1;
+      rr[1] = Math.min(rr[1], Math.abs(rd[1][0] - xa) * 0.98 - Rs);                                  // the first corner must leave room for the S-bend
+      inPts = fillet(rd.concat([[xa, MID_Y], [xa, D[1]], D]), rr.concat([Rs, Rs, 0]), VSTEP);
+      const D4 = [D[0] + 4 * w0, D[1]];                                                                // 4 straight ahead, then the U-turn back onto the road
+      legs = [{ pts: [D, D4].concat(arcPts(D4, hdOf(w0, 0), Ru, ts * Math.PI), fillet([[D4[0], MID_Y], rd[1], rd[0]], [0, rr[1], 0], VSTEP).slice(1)), gear: 1 }];
+    }
+  } else {
+    const last = road[road.length - 1], alE = (last[0] - s.x) * a[0] + (last[1] - s.y) * a[1];      // where the entry road crosses the plane axis
+    const w = [-Math.sign(alE) * a[0], -Math.sign(alE) * a[1]], hw = hdOf(w[0], w[1]);          // driving direction along the plane
+    if (perp) {
+      const latL = latD + sg * (R + 8), Q = at(alD, latL);
+      perpDock(road.concat([at(alE, latL)]), rad.concat([R]), w, [Q[0] - R * w[0], Q[1] - R * w[1]], Q);
+    } else {
+      inPts = fillet(road.concat([at(alE, latD), D]), rad.concat([R, 0]), VSTEP);
+      // U-turn after the service: away from the plane if there is room (side = 1), otherwise towards it
+      const uturn = side => {
+        const Ru = R, oo = [o[0] * side, o[1] * side], ts = vCross(w, oo) > 0 ? 1 : -1, D4 = [D[0] + 4 * w[0], D[1] + 4 * w[1]];
+        const end = [D4[0] + 2 * Ru * oo[0], D4[1] + 2 * Ru * oo[1]], pe = at(alE, latD + sg * side * 2 * Ru);
+        const ok = Math.hypot(pe[0] - last[0], pe[1] - last[1]) >= 2 * R + 4 || pointInPoly(pe, TERMINAL);         // a tight corner is fine while it is hidden under the terminal roof
+        return { ok, pts: [D, D4].concat(arcPts(D4, hw, Ru, ts * Math.PI), fillet([end, pe].concat(rev(road)), [0, R].concat(rev(rad)), VSTEP).slice(1)) };
+      };
+      const u = uturn(1), u2 = u.ok ? u : uturn(-1);
+      legs = [{ pts: (u.ok || !u2.ok ? u : u2).pts, gear: 1 }];
+    }
+  }
+  const inPath = setSpeedLimits(makePath(inPts), VEH_VMAX, 24, VEH_ALAT, 150, 160);
+  const out = legs.map(l => {
+    const path = makePath(l.pts);
+    return { path: l.gear < 0 ? setSpeedLimits(path, VEH_VBACK, 20, VEH_ALAT, 120, 160) : setSpeedLimits(path, VEH_VOUT, VEH_VOUT, VEH_ALAT, 140, 300), gear: l.gear };
+  });
+  return (_vrCache[key] = { inPath, out, D, hd: inPath.tan[inPath.tan.length - 1] });
 }
