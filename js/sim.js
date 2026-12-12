@@ -82,9 +82,9 @@ function stepGame(dt) {
   updateHint();
 }
 
-function takeSound() {                                       // the take-off sound is one fixed sample that starts 1.5 s after the roll begins; a take-off during it stays silent (as in the original)
+function takeSound() {                                       // the take-off sound is one fixed sample that starts a moment (0.3 s) after the roll begins, as in the original; a take-off during it stays silent (as in the original)
   const g = G; if (g.t < g.takeSndEnd) return;
-  g.takeSndT = g.t + 1.5; g.takeSndEnd = g.takeSndT + SND.TAKE_LEN; SND.takeoff(1.5);
+  g.takeSndT = g.t + SND.TAKE_DELAY; g.takeSndEnd = g.takeSndT + SND.TAKE_LEN; SND.takeoff(SND.TAKE_DELAY);
 }
 
 function resumeSounds() {                                    // a pause cuts the long sounds: bring back those that should still be playing

@@ -67,6 +67,7 @@ const LAND_DOWN = {                                                    // after 
   len: 6.8,
 };
 const TAKE_LEN = 12.7;                                                 // the take-off sample is about this long (counted from the noise onset)
+const TAKE_DELAY = 0.3;                                                // the noise switches on this long after the plane starts to roll (original: about 0.35 s, the plane has hardly moved yet)
 const TAKE_LOW = [[0, 0], [0.035, 1], [7.5, 1], [9, 0.63], [11, 0.5], [12.5, 0]], TAKE_HIGH = [[0, 0], [0.035, 1], [7.5, 1], [9, 0.4], [11, 0]];
 const TAKE_HISS = [                                                    // the engine noise: switches on in a flash, stays level, fades after 7.5 s; the lower band lingers longer
   [[['highpass', 98], ['highpass', 98], ['lowpass', 258], ['lowpass', 258]], TAKE_LOW, 1.94],                            // the deep body: a shelf that starts at about 100 Hz
@@ -89,7 +90,7 @@ const TAKE_WHINES = [
 ];
 
 const SND = {
-  ctx: null, master: null, vol: 0.8, noiseBuf: null, longBuf: null, longs: [], LAND_PRE, TAKE_LEN,
+  ctx: null, master: null, vol: 0.8, noiseBuf: null, longBuf: null, longs: [], LAND_PRE, TAKE_LEN, TAKE_DELAY,
   init() {
     try {
       if (!this.ctx) {
