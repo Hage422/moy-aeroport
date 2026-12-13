@@ -38,7 +38,20 @@ function drawTargetStand(c, s) {
   c.restore();
 }
 
-// the plane the player has tapped: light-blue octagon along the stand outline, with a faint light-blue veil over the plane
+// a plane that has landed and waits for the player to send it to a stand. In the original (screen recording of 2026-12-13) it is a plain aqua octagon:
+// a thin line without fill, glow or blinking, hugging the aircraft (nose, tail and wing tips cross it) and lying UNDER it, so the wings and tail cover the line.
+// It appears the moment the plane stops and disappears the moment the plane is tapped (then the free stands light up instead).
+// Size: in the original the octagon is 45 px wide next to planes of 38 / 46 / 52 px; here the three plane types are spread wider, so the apothem follows the type.
+const WAIT_RING = '#1cf2f0', WAIT_APOTHEM = { S: 38, M: 43, L: 50 };
+function drawWaitRing(c, p) {
+  const pts = octPts(p.x, p.y, WAIT_APOTHEM[p.T]);
+  c.save(); c.lineJoin = 'round';
+  c.beginPath(); pts.forEach((q, i) => (i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]))); c.closePath();
+  c.strokeStyle = WAIT_RING; c.lineWidth = 4.4; c.stroke();
+  c.restore();
+}
+
+// a parked plane the player has tapped: light-blue octagon along the stand outline, with a faint light-blue veil over the plane
 function drawSelection(c, s) {
   const pts = octPts(s.x, s.y, s.r), path = () => { c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.closePath(); };
   c.save(); c.lineJoin = 'round';

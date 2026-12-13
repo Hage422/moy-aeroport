@@ -119,6 +119,7 @@ function drawWorld(c, g, sc) {
     if (a > 0.02) blitShadow(c, SPR.pShadow[p.T].air, p.x, p.y, p.hd, 4.5 + 10.5 * a, 6.5 + 14.5 * a, 0.3 * a);
   });
   if (veh.length) { c.save(); clipOutsideTerminal(c); veh.forEach(v => blitRot(c, SPR.veh[v.k], v.x, v.y, v.hd)); c.restore(); }
+  if (!g.over) for (const p of gp) if (p.st === 'waiting' && p !== g.sel) drawWaitRing(c, p);     // aqua ring of a landed plane that waits for a stand, under the plane
   gp.forEach(p => blitRot(c, SPR.plane[p.T][p.liv], p.x, p.y, p.hd));
   ap.forEach(p => blitRot(c, SPR.plane[p.T][p.liv], p.x, p.y, p.hd, 1 + 0.14 * p.alt));
 
@@ -127,7 +128,7 @@ function drawWorld(c, g, sc) {
   if (sel && sel.st === 'waiting' && !g.over) {                                              // free stands to choose from
     for (const s of STANDS) if (!g.stands[s.id] && vis(s.x, s.y)) drawTargetStand(c, s);
   }
-  if (sel) drawSelection(c, sel.st === 'parked' ? standById(sel.stand) : { x: sel.x, y: sel.y, r: 52 });
+  if (sel && sel.st === 'parked') drawSelection(c, standById(sel.stand));                    // a tapped waiting plane has no ring (as in the original): the free stands light up instead
   for (const p of g.planes) {
     if (p.st !== 'parked') continue;
     const s = standById(p.stand); if (!vis(s.x, s.y)) continue;
