@@ -2,6 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
+<meta name="game-page" content="moy-aeroport">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Мой аэропорт</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -26,26 +27,65 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; oversc
 #rot { z-index: 5; background: #05101f; color: #e8f3ff; font-size: 20px; }
 [hidden] { display: none !important; }
 </style>
+<script>
+// Safety net: if the game does not start, say why on the black screen (never a silent blank one) and offer a clean restart.
+// "Restart" removes the saved copies of the game files and the service worker, then reloads; the progress (localStorage) is not touched.
+(function () {
+  var errs = [];
+  function build() { try { var s = document.querySelector('script[src]'), m = /[?&]v=(\d+)/.exec(s ? s.getAttribute('src') : ''); return m ? m[1] : '?'; } catch (e) { return '?'; } }
+  function restart() {
+    var go = function () { location.replace(location.pathname + '?r=' + Date.now()); }, jobs = [];
+    try { if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); })); } catch (e) {}
+    try { if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); })); } catch (e) {}
+    try { Promise.all(jobs).then(go, go); } catch (e) { go(); }
+    setTimeout(go, 4000);
+  }
+  function show(msg) {
+    try {
+      var el = document.getElementById('loading'); if (!el || el.getAttribute('data-fail')) return;   // the game is already running / the first reason stays on the screen
+      el.setAttribute('data-fail', '1');
+      var box = document.createElement('div'), t = document.createElement('div'), b = document.createElement('button'), v = document.createElement('div');
+      box.style.cssText = 'max-width:560px';
+      t.textContent = msg; t.style.cssText = 'margin-bottom:18px';
+      b.textContent = 'Перезапустить игру'; b.style.cssText = 'font:inherit;color:#e8f3ff;background:#123a63;border:0;border-radius:12px;padding:12px 24px;touch-action:manipulation';
+      b.addEventListener('click', restart);
+      v.textContent = 'сборка ' + build(); v.style.cssText = 'margin-top:16px;font-size:12px;opacity:.55';
+      box.appendChild(t); box.appendChild(b); box.appendChild(v);
+      el.textContent = ''; el.appendChild(box);
+    } catch (e) {}
+  }
+  window.gameLoadFailed = show;                                                 // app.js reports a failed start through this
+  window.addEventListener('error', function (e) {
+    var t = e.target;
+    if (t && t.tagName === 'SCRIPT') show('Не загрузился файл ' + String(t.getAttribute('src') || '').replace(/\?.*/, '') + '. Проверьте интернет и нажмите кнопку.');
+    else if (e.message) errs.push(String(e.message));
+  }, true);
+  setTimeout(function () {
+    if (!document.getElementById('loading')) return;
+    show(errs.length ? 'Игра не запустилась: ' + errs[0].slice(0, 120) : 'Игра грузится дольше обычного. Подождите ещё немного, а если экран не меняется, проверьте интернет и нажмите кнопку.');
+  }, 12000);
+})();
+</script>
 </head>
 <body>
 <canvas id="c" width="956" height="440"></canvas>
 <div id="loading">Загрузка…</div>
 <div id="rot" hidden>Поверните телефон горизонтально</div>
-<script src="js/util.js?v=13"></script>
-<script src="js/layout.js?v=13"></script>
-<script src="js/planes_geom.js?v=13"></script>
-<script src="js/planes.js?v=13"></script>
-<script src="js/vehicles.js?v=13"></script>
-<script src="js/icons.js?v=13"></script>
-<script src="js/ui.js?v=13"></script>
-<script src="js/net.js?v=13"></script>
-<script src="js/levels.js?v=13"></script>
-<script src="js/save.js?v=13"></script>
-<script src="js/audio.js?v=13"></script>
-<script src="js/sprites.js?v=13"></script>
-<script src="js/menu_ui.js?v=13"></script>
-<script src="js/sim.js?v=13"></script>
-<script src="js/render.js?v=13"></script>
-<script src="js/app.js?v=13"></script>
+<script src="js/util.js?v=14"></script>
+<script src="js/layout.js?v=14"></script>
+<script src="js/planes_geom.js?v=14"></script>
+<script src="js/planes.js?v=14"></script>
+<script src="js/vehicles.js?v=14"></script>
+<script src="js/icons.js?v=14"></script>
+<script src="js/ui.js?v=14"></script>
+<script src="js/net.js?v=14"></script>
+<script src="js/levels.js?v=14"></script>
+<script src="js/save.js?v=14"></script>
+<script src="js/audio.js?v=14"></script>
+<script src="js/sprites.js?v=14"></script>
+<script src="js/menu_ui.js?v=14"></script>
+<script src="js/sim.js?v=14"></script>
+<script src="js/render.js?v=14"></script>
+<script src="js/app.js?v=14"></script>
 </body>
 </html>

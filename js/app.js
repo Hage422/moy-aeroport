@@ -5,6 +5,7 @@ const APP = {
   ptr: new Map(), pinch: null, speed: 1, fps: false, ft: [], ftSum: 0, avgDt: 0, errors: [], wl: null, rotate: false, frames: 0,
 };
 const Q = new URLSearchParams(location.search);
+const APP_BUILD = (() => { const m = /[?&]v=(\d+)/.exec((document.currentScript && document.currentScript.src) || ''); return m ? +m[1] : 0; })();   // the build number = the ?v=N this script was loaded with (shown in the settings)
 
 // ---- canvas ---------------------------------------------------------------------------------------
 function fitCanvas() {                                      // the 956 x 440 picture fills the window as far as the aspect ratio allows, centred
@@ -209,6 +210,7 @@ function onResize() { fitCanvas(); checkOrientation(); }
 
 function loadImage(src) { return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('не загрузилось ' + src)); im.src = src; }); }
 async function boot() {
+  const failed = document.getElementById('loading'); if (failed && failed.getAttribute('data-fail')) return;      // a game file did not load: the message with the restart button (index.html) stays on the screen
   const cv = APP.canvas = document.getElementById('c');
   APP.fps = Q.has('fps'); APP.speed = +Q.get('speed') || 1; if (Q.get('dpr')) { APP.dprCap = +Q.get('dpr'); APP.fixedDpr = true; }
   loadSave(); SND.vol = SAVE.set.sound;
@@ -226,8 +228,13 @@ async function boot() {
   window.addEventListener('error', e => { APP.errors.push(String(e.message)); });
   const ld = document.getElementById('loading'); if (ld) ld.remove();
   checkOrientation(); setScreen('main');
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').then(reg => { try { const p = reg.update(); if (p && p.catch) p.catch(() => {}); } catch (_) {} }).catch(() => {});   // update() = look for a newer worker at every launch, not only once a day
   if (Q.get('lv')) { SAVE.lv = { 1: { stars: 3, score: 1 }, 2: { stars: 3, score: 1 }, 3: { stars: 3, score: 1 }, 4: { stars: 3, score: 1 }, 5: { stars: 3, score: 1 } }; startLevel(+Q.get('lv')); }
   requestAnimationFrame(frame);
 }
-boot().catch(e => { const ld = document.getElementById('loading'); if (ld) ld.textContent = 'Ошибка запуска: ' + e.message; APP.errors.push(String(e && e.stack || e)); });
+boot().catch(e => {
+  APP.errors.push(String(e && e.stack || e));
+  const msg = 'Ошибка запуска: ' + ((e && e.message) || e);
+  if (window.gameLoadFailed) window.gameLoadFailed(msg);                      // the black screen with the reason and the restart button (index.html)
+  else { const ld = document.getElementById('loading'); if (ld) ld.textContent = msg; }
+});

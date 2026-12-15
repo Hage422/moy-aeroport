@@ -402,7 +402,7 @@ function screenRecords(c, W, H) {
 
 function screenSettings(c, W, H, full = true) {                         // same look as the pause, over the dimmed airfield of the main menu
   backdrop(c, W, H, MENU_VIEW, { blur: 2.4, dim: 0.64, flat: 'rgba(33,40,47,0.25)', tint: 'rgba(18,64,150,0.2)' });
-  glassScreen(c, W, H, { title: 'НАСТРОЙКИ', sub: 'Мой аэропорт · версия 0.1', diff: SAVE.set.diff, sound: SAVE.set.sound, music: SAVE.set.music, btn: [['НАЗАД', undefined, 'back'], ['СБРОСИТЬ ПРОГРЕСС', 'danger', 'reset']] }, full);
+  glassScreen(c, W, H, { title: 'НАСТРОЙКИ', sub: 'Мой аэропорт · версия 0.1' + (APP_BUILD ? ' · сборка ' + APP_BUILD : ''), diff: SAVE.set.diff, sound: SAVE.set.sound, music: SAVE.set.music, btn: [['НАЗАД', undefined, 'back'], ['СБРОСИТЬ ПРОГРЕСС', 'danger', 'reset']] }, full);
   hit('ver', 380, 158, 200, 26);
 }
 function screenPause(c, W, H, full = true) {
