@@ -363,7 +363,7 @@ function upgCard(c, x, y, w, h, U, sel, idx) {
 function screenUpgrades(c, W, H) {
   const n = APP.lvPick, def = LEVEL_DEFS[n - 1], SEL = APP.upSel;
   backdrop(c, W, H, MENU_VIEW, { blur: 4, dim: 0.54, tint: 'rgba(18,64,150,0.32)' });
-  topBar(c, 'Улучшения', 'Уровень ' + n + ' · ' + def.name, SAVE.money);
+  topBar(c, 'Улучшения', 'Уровень ' + n + ' · ' + def.name + (def.hold ? ' · продержаться ' + fmtTime(def.hold) : ''), SAVE.money);
   const cw = 128, ch = 132, gx = 12;
   UPGRADES.forEach((U, i) => {
     const row = i < 6 ? 0 : 1, col = row ? i - 6 : i, off = row ? (6 - 5) * (cw + gx) / 2 : 0;
@@ -440,7 +440,8 @@ function screenResult(c, W, H, win) {
   else txt(c, o.text, 478, py + 58, { s: 12.5, w: 700, a: 'center', col: '#ff9a90' });
   const stars = win ? o.stars : 0;
   [-1, 0, 1].forEach((k, i) => drawStar(c, 478 + k * 64, py + 104 - (k === 0 ? 6 : 0), k === 0 ? 27 : 22, i < stars));
-  const chips = [['НАГРАДА', '+' + (win ? o.reward : 0) + ' DME€', PAL.green], ['ОЧКИ', String(G.score), '#ffffff'], ['ВРЕМЯ', fmtTime(G.t), '#ffffff']];
+  const chips = [['НАГРАДА', '+' + (win ? o.reward : 0) + ' DME€', PAL.green], ['ОЧКИ', String(G.score), '#ffffff'],
+    win && o.hold ? ['ОБСЛУЖЕНО', String(o.served), '#ffffff'] : ['ВРЕМЯ', fmtTime(G.t), '#ffffff']];     // «hold out» level: the time is always the same, so show how many planes were taken off
   chips.forEach((k, i) => {
     const x = px + 26 + i * 146;
     panel(c, x, py + 146, 136, 46, { cut: 8, blur: 6, top: 'rgba(18,28,48,0.9)', bot: 'rgba(8,14,26,0.9)' });

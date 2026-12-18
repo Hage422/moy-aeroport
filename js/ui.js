@@ -98,9 +98,12 @@ function drawHUD(c, st) {
   c.shadowColor = 'transparent'; c.strokeStyle = 'rgba(90,190,255,0.5)'; c.lineWidth = 1; c.stroke();
   c.textBaseline = 'middle'; c.font = '700 11px Inter'; const cy = h / 2 + 0.5;
   const dw = Math.max(...'0123456789'.split('').map(d => c.measureText(d).width)), colonW = c.measureText(':').width;   // the flight countdown changes every second: all its digits get one cell width so the bar does not shuffle sideways
+  const goal = st.hold                                                          // the goal of the level: the green time to hold out for, or the planes still to be served
+    ? [{ t: st.hold, col: '#92f26b', gap: 24, cells: true }]
+    : [{ plane: 'S', n: st.left.S, gap: 4 }, { plane: 'M', n: st.left.M, gap: 4 }, { plane: 'L', n: st.left.L, gap: 24 }];
   const items = [
     { t: 'ПАУЗА', col: '#44d2ff', gap: 22 },
-    { plane: 'S', n: st.left.S, gap: 4 }, { plane: 'M', n: st.left.M, gap: 4 }, { plane: 'L', n: st.left.L, gap: 24 },
+    ...goal,
     { t: 'РЕЙС', col: '#44d2ff', gap: 6 }, { t: st.time, col: '#ffffff', gap: 24, cells: true },
     { t: st.money + ' DME€', col: '#92f26b', gap: 24 }, { t: 'ОЧКИ', col: '#44d2ff', gap: 6 }, { t: String(st.score), col: '#ffffff', gap: 0 },
   ];

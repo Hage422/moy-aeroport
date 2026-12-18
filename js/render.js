@@ -202,8 +202,9 @@ function drawWaitArrow(c, ang) {
 function drawOverlay(c, g, now) {
   const left = g.left;
   const nf = nextFlightIn(), flight = nf === null ? '--:--' : fmtTime(nf);                    // countdown to the next landing (whole seconds, rounded down like in the original)
-  layerDraw(L_HUD, c, [flight, g.money, g.score, left.S, left.M, left.L].join('|'),
-    lc => drawHUD(lc, { left, time: flight, money: g.money, score: g.score }));
+  const hl = holdLeft(), hold = hl === null ? null : fmtTime(Math.ceil(hl));                  // «продержаться»: the green timer shows 00:00 exactly when the level is passed
+  layerDraw(L_HUD, c, [flight, hold, g.money, g.score, left.S, left.M, left.L].join('|'),
+    lc => drawHUD(lc, { left, time: flight, hold, money: g.money, score: g.score }));
   if (g.hint && g.def.tut && !g.over) layerDraw(L_HINT, c, g.hint, lc => drawHint(lc, g.hint));
   if (g.toast && !g.over) layerDraw(L_TOAST, c, g.toast.text, lc => drawToast(lc, g.toast.text));
 

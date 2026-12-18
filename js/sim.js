@@ -3,6 +3,7 @@ let G = null;                                                 // the running lev
 const rand = (a, b) => a + Math.random() * (b - a);
 const planeLen = p => TYPES[p.T].L;
 const WARN_LEAD = 2.2;                                        // the landing warning appears this many seconds before the plane is spawned below the screen
+const HOLD_TURN = 135;                                        // «hold out» levels: even a perfectly served plane needs 90–135 s from the landing to the take-off, so a flight that lands later than this before the end does not count for the stars
 // The landing sound is one long sample that ends with the touch-down, so it has to start well before the plane appears (see audio.js).
 const landV = ls => 430 - 70 * ls / LAND.sTouch;                // speed of a landing plane before the touch (see stepLand)
 const timeToTouch = ls => ls >= LAND.sTouch ? 0 : LAND.sTouch / 70 * Math.log(landV(ls) / 360);   // seconds until the wheels touch, from path position ls
@@ -12,13 +13,23 @@ const TURN_RATE = 1.7, TAXI_V = 185, PUSH_V = 55;
 const ARR_LEN = {};                                           // length of the arrival route to every stand (parking assistant)
 STANDS.forEach(s => { ARR_LEN[s.id] = routeArrive(s)[0].path.len; });
 
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 function makeSchedule(def, diff) {
+  const livs = shuffle(LIVERIES.map((_, i) => i)), out = [];
+  if (def.hold) {                                              // «hold out» level: flights keep coming until the time is up; the sizes follow the proportions of the plan, dealt from a shuffled bag so the mix stays even
+    const bag = []; let t = def.first;
+    for (let i = 0; ; i++) {
+      if (i) t += Math.max(8, rand(def.gap[0], def.gap[1]) * DIFF_GAP[diff]);
+      if (!bag.length) { ['S', 'M', 'L'].forEach(k => { for (let j = 0; j < def.plan[k]; j++) bag.push(k); }); if (!bag.length) bag.push('S'); shuffle(bag); }
+      out.push({ t, T: bag.pop(), liv: livs[i % livs.length], warned: false });
+      if (t >= def.hold) { out[i].t = Math.max(t, def.hold + 12); break; }     // the last one lands after the end and never comes (no warning, no sound), but «РЕЙС» always has a flight to count to
+    }
+    return out;
+  }
   const types = [];
   ['S', 'M', 'L'].forEach(k => { for (let i = 0; i < def.plan[k]; i++) types.push(k); });
-  for (let i = types.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [types[i], types[j]] = [types[j], types[i]]; }
-  const livs = LIVERIES.map((_, i) => i);
-  for (let i = livs.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [livs[i], livs[j]] = [livs[j], livs[i]]; }
-  let t = def.first; const out = [];
+  shuffle(types);
+  let t = def.first;
   types.forEach((T, i) => { if (i) t += rand(def.gap[0], def.gap[1]) * DIFF_GAP[diff]; out.push({ t, T, liv: livs[i % livs.length], warned: false }); });
   return out;
 }
@@ -28,7 +39,7 @@ function newGame(n) {
   const g = {
     n, def, diff, upg: Object.assign({}, SAVE.upg), t: 0, over: null, overT: 0, money: SAVE.money, earned: 0, score: 0,
     left: { S: def.plan.S || 0, M: def.plan.M || 0, L: def.plan.L || 0 }, planes: [], vehicles: [], stands: {}, bridges: {},
-    waiting: null, holdOwner: null, beaconLeft: 5, nextId: 1, vid: 1, sel: null, picker: null, toast: null, si: 0, winT: -1, hint: '', lastTake: 0, anim: 0, glow: null, takeSndT: 0, takeSndEnd: 0,
+    waiting: null, holdOwner: null, beaconLeft: 5, nextId: 1, vid: 1, sel: null, picker: null, toast: null, si: 0, winT: -1, hint: '', lastTake: 0, anim: 0, glow: null, takeSndT: 0, takeSndEnd: 0, served: 0,
   };
   g.sched = makeSchedule(def, diff);
   g.lastArr = g.sched.length ? g.sched[g.sched.length - 1].t : 0;
@@ -42,6 +53,11 @@ function nextFlightIn() {
   const g = G, e = g && g.sched[g.si];
   return e ? Math.max(0, e.t - g.t) : null;
 }
+// «продержаться» levels: seconds until the level is passed (the green timer in the bar); null on the other levels
+function holdLeft() {
+  const g = G;
+  return g && g.def.hold ? Math.max(0, g.def.hold - g.t) : null;
+}
 
 // ---- stepping ---------------------------------------------------------------------------------
 function stepGame(dt) {
@@ -49,6 +65,7 @@ function stepGame(dt) {
   g.anim += dt;
   if (g.over) { g.overT += dt; return; }
   g.t += dt;
+  if (g.def.hold && g.t >= g.def.hold) { winGame(); return; }  // the green timer has run out: the level is passed, nothing that happens on the airfield now can lose it
   if (g.toast) { g.toast.t -= dt; if (g.toast.t <= 0) g.toast = null; }
   if (g.picker && g.picker.flash > 0) g.picker.flash -= dt;
 
@@ -82,7 +99,7 @@ function stepGame(dt) {
   g.vehicles = g.vehicles.filter(v => !v.dead);
   for (const id in g.bridges) { const b = g.bridges[id]; b.f = clamp(b.f + (b.tgt ? 1 : -1) * dt / 1.3, 0, 1); }
 
-  if (g.left.S + g.left.M + g.left.L === 0 && g.si >= g.sched.length) {
+  if (!g.def.hold && g.left.S + g.left.M + g.left.L === 0 && g.si >= g.sched.length) {
     g.winT = g.winT < 0 ? 0 : g.winT + dt;
     if (g.winT > 1.4) winGame();
   }
@@ -257,7 +274,7 @@ function tookOff(p) {
   const g = G, cycle = g.t - p.tPark;
   const speed = clamp(1.5 - (cycle - 70) / 140, 1, 1.5), lvl = 1 + 0.12 * (g.n - 1);
   const reward = Math.round(BASE_REWARD[p.T] * lvl * speed / 5) * 5;
-  g.money += reward; g.earned += reward; g.score += reward * 5; g.left[p.T] = Math.max(0, g.left[p.T] - 1);
+  g.money += reward; g.earned += reward; g.score += reward * 5; g.left[p.T] = Math.max(0, g.left[p.T] - 1); g.served++;
   g.lastTake = g.t; SND.play('coin');
 }
 
@@ -329,12 +346,16 @@ function loseGame(reason, p, text) {
 }
 function winGame() {
   if (G.over) return;
-  const g = G, base = g.lastArr, tut = g.n === 1, time = g.t;
-  const stars = time <= base + (tut ? 180 : 125) ? 3 : time <= base + (tut ? 300 : 190) ? 2 : 1;
+  const g = G, base = g.lastArr, tut = g.n === 1, time = g.t, hold = !!g.def.hold;
+  let stars;
+  if (hold) {                                                  // «hold out»: the time is the same for everybody, so the stars say how many of the flights that had time to be served were taken off
+    const need = g.sched.filter(e => e.t <= g.def.hold - HOLD_TURN).length, r = need ? g.served / need : 1;
+    stars = r >= 0.9 ? 3 : r >= 0.6 ? 2 : 1;
+  } else stars = time <= base + (tut ? 180 : 125) ? 3 : time <= base + (tut ? 300 : 190) ? 2 : 1;
   const before = SAVE.lv[g.n] || { stars: 0, score: 0 };
   SAVE.lv[g.n] = { stars: Math.max(before.stars, stars), score: Math.max(before.score, g.score) };
   SAVE.money = g.money; writeSave();
-  SND.stopLong(0.3); g.over = { win: true, stars, reward: g.earned, time }; g.overT = 0; g.sel = null; g.picker = null; SND.play('win');
+  SND.stopLong(0.3); g.over = { win: true, stars, reward: g.earned, time, hold, served: g.served }; g.overT = 0; g.sel = null; g.picker = null; SND.play('win');
 }
 
 // ---- tutorial hints (level 1) ------------------------------------------------------------------

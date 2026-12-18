@@ -17,11 +17,13 @@ const UPGRADES = [
 ];
 
 // plan = planes to serve per size; first = seconds before the first landing; gap = seconds between landings (random in the range)
+// hold = «продержаться» (as in the original): a green countdown of this many seconds stands in the bar instead of the plane counters, planes keep coming
+// until it runs out, and the level is passed when it reaches zero, whatever is still on the airfield (plan then only gives the mix of sizes)
 const LEVEL_DEFS = [
   { n: 1, name: 'Обучение',       plan: { S: 1, M: 0, L: 0 }, first: 4,   gap: [0, 0],   patience: 120, tut: true },
   { n: 2, name: 'Первый опыт',    plan: { S: 3, M: 0, L: 0 }, first: 4,   gap: [32, 42], patience: 100 },
   { n: 3, name: 'Второй тип',     plan: { S: 3, M: 3, L: 0 }, first: 4,   gap: [27, 37], patience: 92 },
-  { n: 4, name: 'Дневная смена',  plan: { S: 3, M: 3, L: 0 }, first: 4,   gap: [22, 31], patience: 84 },
+  { n: 4, name: 'Дневная смена',  plan: { S: 3, M: 3, L: 0 }, first: 4,   gap: [22, 31], patience: 84, hold: 240 },
   { n: 5, name: 'Большие братья', plan: { S: 2, M: 4, L: 2 }, first: 4,   gap: [22, 31], patience: 84 },
   { n: 6, name: 'Зима скоро',     plan: { S: 3, M: 4, L: 3 }, first: 4,   gap: [20, 29], patience: 78 },
 ];
