@@ -97,18 +97,25 @@ function drawHUD(c, st) {
   c.shadowColor = 'rgba(0,0,0,0.35)'; c.shadowBlur = 8; c.shadowOffsetY = 2; c.fillStyle = 'rgba(11,18,33,0.84)'; c.fill();
   c.shadowColor = 'transparent'; c.strokeStyle = 'rgba(90,190,255,0.5)'; c.lineWidth = 1; c.stroke();
   c.textBaseline = 'middle'; c.font = '700 11px Inter'; const cy = h / 2 + 0.5;
+  const dw = Math.max(...'0123456789'.split('').map(d => c.measureText(d).width)), colonW = c.measureText(':').width;   // the flight countdown changes every second: all its digits get one cell width so the bar does not shuffle sideways
   const items = [
     { t: 'ПАУЗА', col: '#44d2ff', gap: 22 },
     { plane: 'S', n: st.left.S, gap: 4 }, { plane: 'M', n: st.left.M, gap: 4 }, { plane: 'L', n: st.left.L, gap: 24 },
-    { t: 'РЕЙС', col: '#44d2ff', gap: 6 }, { t: st.time, col: '#ffffff', gap: 24 },
+    { t: 'РЕЙС', col: '#44d2ff', gap: 6 }, { t: st.time, col: '#ffffff', gap: 24, cells: true },
     { t: st.money + ' DME€', col: '#92f26b', gap: 24 }, { t: 'ОЧКИ', col: '#44d2ff', gap: 6 }, { t: String(st.score), col: '#ffffff', gap: 0 },
   ];
-  const wd = it => it.plane ? 34 : c.measureText(it.t).width;
+  const wd = it => it.plane ? 34 : it.cells ? [...it.t].reduce((a, ch) => a + (ch === ':' ? colonW : dw), 0) : c.measureText(it.t).width;
   let total = items.reduce((a, it, i) => a + wd(it) + (i < items.length - 1 ? it.gap : 0), 0), x = W / 2 - total / 2;
   items.forEach(it => {
     if (it.plane) {
       const T = TYPES[it.plane], s = 0.2 * (T.L < 70 ? 1.0 : T.L < 100 ? 1.12 : 1.3);
       miniPlane(c, T, x + 8, cy, s * 0.62, '#e8f3ff'); c.fillStyle = '#ffffff'; c.textAlign = 'left'; c.fillText(String(it.n), x + 19, cy);
+    } else if (it.cells) {
+      c.fillStyle = it.col; let px = x;
+      for (const ch of it.t) {
+        if (ch === ':') { c.textAlign = 'left'; c.fillText(ch, px, cy); px += colonW; }
+        else { c.textAlign = 'center'; c.fillText(ch, px + dw / 2, cy); px += dw; }
+      }
     } else { c.fillStyle = it.col; c.textAlign = 'left'; c.fillText(it.t, x, cy); }
     x += wd(it) + it.gap;
   });

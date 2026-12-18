@@ -36,6 +36,13 @@ function newGame(n) {
   G = g; return g;
 }
 
+// «РЕЙС» in the top bar, as in the original: seconds left until the next plane comes in (0 = it is just being spawned below the screen),
+// then at once the time to the one after it. null = no more flights in this level. A pause stops it (g.t stands still), a radio beacon adds 9 s.
+function nextFlightIn() {
+  const g = G, e = g && g.sched[g.si];
+  return e ? Math.max(0, e.t - g.t) : null;
+}
+
 // ---- stepping ---------------------------------------------------------------------------------
 function stepGame(dt) {
   const g = G; if (!g) return;

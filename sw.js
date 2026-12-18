@@ -3,7 +3,7 @@
 // network, a small "no connection" page instead of a white screen.
 // The game files carry ?v=N and never change under the same address, so they come straight from the saved copy; a missing one is fetched and saved.
 // Every build changes BUILD below, so the browser installs the new worker, which saves the new page together with all its files before it takes over.
-const BUILD = 14;
+const BUILD = 15;
 const CACHE = 'moy-aeroport-cache';
 const SCOPE = self.registration.scope;                                      // e.g. https://hage422.github.io/moy-aeroport/
 const ROOT = new URL(SCOPE).pathname;
