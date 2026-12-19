@@ -316,6 +316,7 @@ function standAt(wx, wy) { return STANDS.find(s => Math.abs(wx - s.x) < s.r + 4 
 function tapWorld(wx, wy) {
   const g = G; if (!g || g.over) return;
   const p = planeAt(wx, wy);
+  if (p && p.svc) return;                                                     // a plane that is being serviced does not react to taps (as in the original): the next service can be chosen only after this one is done; the selection of another plane stays as it is
   if (p && p !== g.sel) { g.sel = p; g.picker = null; SND.play('select'); return; }
   if (p && p === g.sel) { g.sel = null; g.picker = null; return; }
   const s = standAt(wx, wy);
