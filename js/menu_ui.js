@@ -4,34 +4,6 @@ const PAL = { line: 'rgba(90,190,255,0.55)', blue: '#44d2ff', bright: '#5fd2ff',
 
 // ---- extra icons (24 x 24 box around 0,0) -----------------------------------------------------
 Object.assign(ICONS, {
-  regist(c) {                                       // boarding pass with a check mark
-    c.beginPath(); rr(c, -10.5, -7, 21, 14, 2.6); c.stroke();
-    c.beginPath(); c.moveTo(3.6, -7); c.lineTo(3.6, -4.6); c.moveTo(3.6, -1.2); c.lineTo(3.6, 1.2); c.moveTo(3.6, 4.6); c.lineTo(3.6, 7); c.stroke();
-    c.beginPath(); c.moveTo(-7.4, 0.2); c.lineTo(-4.4, 3.2); c.lineTo(-0.2, -2.8); c.stroke();
-    c.beginPath(); c.moveTo(6.6, -2.4); c.lineTo(8.2, -2.4); c.moveTo(6.6, 1); c.lineTo(8.2, 1); c.stroke();
-  },
-  bus(c) {
-    c.beginPath(); rr(c, -10.5, -7.5, 21, 14, 3); c.stroke();
-    c.beginPath(); c.moveTo(-10.5, -1.6); c.lineTo(10.5, -1.6); c.stroke();
-    [-7.2, -1.9, 3.4].forEach(x => { c.beginPath(); rr(c, x, -5.9, 4.2, 3, 0.8); c.fill(); });
-    c.beginPath(); c.arc(-5.6, 7.4, 2.2, 0, TAU); c.fill(); c.beginPath(); c.arc(5.6, 7.4, 2.2, 0, TAU); c.fill();
-  },
-  bridge(c) {                                       // jet bridge: terminal wall, tube, cab
-    c.beginPath(); rr(c, -11.5, -7, 5, 14, 1.5); c.fill();
-    c.beginPath(); c.moveTo(-6.5, -3); c.lineTo(6, -3); c.moveTo(-6.5, 3); c.lineTo(6, 3); c.stroke();
-    c.beginPath(); rr(c, 6, -6, 5, 12, 1.6); c.stroke();
-    c.beginPath(); c.moveTo(0, 3); c.lineTo(0, 9); c.moveTo(-2.4, 9); c.lineTo(2.4, 9); c.stroke();
-  },
-  parking(c) {
-    c.beginPath(); octPath(c, 0, 0, 10); c.stroke();
-    c.save(); c.font = '800 13px Inter'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('P', 0, 1); c.restore();
-  },
-  ready(c) { ICONS.takeoff(c); c.beginPath(); c.arc(-8.2, -8.2, 2.5, 0, TAU); c.fill(); },
-  beacon(c) {
-    c.beginPath(); c.moveTo(-5, 10); c.lineTo(0, -2); c.lineTo(5, 10); c.moveTo(-2.6, 5.6); c.lineTo(2.6, 5.6); c.stroke();
-    c.beginPath(); c.arc(0, -4.4, 1.8, 0, TAU); c.fill();
-    [5.4, 9].forEach(r => { c.beginPath(); c.arc(0, -4.4, r, -0.7, 0.7); c.stroke(); c.beginPath(); c.arc(0, -4.4, r, Math.PI - 0.7, Math.PI + 0.7); c.stroke(); });
-  },
   play(c) { c.beginPath(); c.moveTo(-6, -8); c.lineTo(8.5, 0); c.lineTo(-6, 8); c.closePath(); c.fill(); },
   plus(c) { c.beginPath(); c.moveTo(0, -8); c.lineTo(0, 8); c.moveTo(-8, 0); c.lineTo(8, 0); c.stroke(); },
   trophy(c) {

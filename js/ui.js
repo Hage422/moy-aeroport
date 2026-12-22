@@ -62,8 +62,8 @@ function drawSelection(c, s) {
 }
 
 // service hexagon with rainbow rim, icon and progress
-// the slim plane pictograms are wide and light, so they get a little more room inside a hexagon than the compact icons
-const hexIconSize = icon => (icon === 'landing' || icon === 'takeoff') ? 36 : 30;
+// the slim landing plane is wide and light, so it gets a little more room inside a hexagon than the compact icons; the bold take-off glyph is wide and heavy: it must not touch the progress ring
+const hexIconSize = icon => icon === 'landing' ? 36 : icon === 'takeoff' ? 28 : 30;
 function drawServiceHex(c, sc, x, y, icon, frac, R = 36) {
   castShadow(c, k => hexPath(k, x, y, R, -Math.PI / 2), sc, 3, 4.5, 4, 0.4);
   c.save(); c.beginPath(); hexPath(c, x, y, R, -Math.PI / 2);
@@ -149,7 +149,7 @@ function drawServiceIcons(c, sc) {
   c.strokeStyle = 'rgba(90,190,255,0.35)'; c.lineWidth = 1; c.beginPath(); c.moveTo(L.edge[5], 372); c.lineTo(L.edge[5], 410); c.stroke();     // line before the take-off icon
   names.forEach((n, i) => {
     const t = clamp((sc[i] - 1) / (PANEL_BIG - 1), 0, 1);
-    c.save(); c.translate(L.cx[i], PANEL_Y); drawIcon(c, n, PANEL_ICON * sc[i] * (n === 'takeoff' ? 1.2 - 0.2 * t : 1), mixRGB(PANEL_CYAN, PANEL_LIME, t), 2); c.restore();     // the wide, light plane gets a bit more room
+    c.save(); c.translate(L.cx[i], PANEL_Y); drawIcon(c, n, PANEL_ICON * sc[i], mixRGB(PANEL_CYAN, PANEL_LIME, t)); c.restore();
   });
   c.restore();
 }

@@ -135,7 +135,7 @@ function drawWorld(c, g, sc) {
     drawPatienceRing(c, s, clamp(p.patience / p.pmax, 0, 1));
     const h = hexPos(s);
     if (p.svc) drawHexAt(c, h[0], h[1], p.svc.k, p.svc.st === 'work' ? p.svc.t / p.svc.dur : 0);
-    else if (p.ready && g.upg.ready) drawHexAt(c, h[0], h[1], 'ready', 1);
+    else if (p.ready && g.upg.ready) drawHexAt(c, h[0], h[1], 'takeoff', 1);                 // «ready for take-off» indication: the take-off icon with a full ring
   }
   if (g.over && !g.over.win) {                                                               // the small icon at the place that lost the level
     const o = g.over;
