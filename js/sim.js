@@ -2,7 +2,15 @@
 let G = null;                                                 // the running level (null in menus)
 const rand = (a, b) => a + Math.random() * (b - a);
 const planeLen = p => TYPES[p.T].L;
-const WARN_LEAD = 2.2;                                        // the landing warning appears this many seconds before the plane is spawned below the screen
+// The landing icon (red hexagon at the bottom edge above the landing runway) blinks like in the original: hard on and off, lit for 0.5 s, dark for 0.5 s,
+// no fading and no pulsing. Measured on the original's screen recording (two flights, 30 frames per second): the first lit phase starts 9.1 s before the
+// plane is spawned, the next ones 8.1, 7.1 … 0.1 s before it (so they keep step with the «РЕЙС» countdown), and the icon vanishes the very instant
+// the plane is spawned, even in the middle of a lit phase (the plane itself shows up on the screen about 0.8 s later).
+const WARN_LEAD = 9.1;
+const landingIconLit = () => {
+  const g = G, e = g && !g.over && g.sched[g.si];
+  return !!e && e.warned && (WARN_LEAD - (e.t - g.t)) % 1 < 0.5;
+};
 const HOLD_TURN = 135;                                        // «hold out» levels: even a perfectly served plane needs 90–135 s from the landing to the take-off, so a flight that lands later than this before the end does not count for the stars
 // The landing sound is one long sample that ends with the touch-down, so it has to start well before the plane appears (see audio.js).
 const landV = ls => 430 - 70 * ls / LAND.sTouch;                // speed of a landing plane before the touch (see stepLand)
@@ -75,8 +83,8 @@ function stepGame(dt) {
     if (!e.snd && g.t >= e.t + timeToTouch(0) - SND.LAND_PRE) { e.snd = true; e.sndH = SND.landing(e.t + timeToTouch(0) - g.t); }   // the engine sound of the approach
     if (g.t >= e.t) {
       const busy = g.waiting || g.planes.some(p => p.st === 'land');
-      if (busy && g.upg.beacon && g.beaconLeft > 0) {          // radio beacon: the runway is not free yet, postpone this landing
-        g.beaconLeft--; e.t += 9; e.warned = false; e.snd = false; if (e.sndH) SND.stopLong(0.15, e.sndH); e.sndH = null; SND.play('beacon');
+      if (busy && g.upg.beacon && g.beaconLeft > 0) {          // radio beacon: the runway is not free yet, postpone this landing (the icon keeps blinking: 9 s are whole blink periods, so the rhythm goes on)
+        g.beaconLeft--; e.t += 9; e.snd = false; if (e.sndH) SND.stopLong(0.15, e.sndH); e.sndH = null; SND.play('beacon');
         g.toast = { text: 'Радиомаяк отложил посадку · осталось ' + g.beaconLeft, t: 3 };
       } else { spawnLanding(e); g.si++; }
     }

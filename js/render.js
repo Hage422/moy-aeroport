@@ -211,13 +211,12 @@ function drawOverlay(c, g, now) {
   const ang = waitArrowAngle();                                                               // arrow to the waiting plane (zoomed in and the plane is out of sight)
   if (ang !== null) { const q = Math.round(ang * 20); layerDraw(L_ARROW, c, q, lc => drawWaitArrow(lc, q / 20)); }
 
-  // landing announcement: sound + a black hexagon pinned to the bottom edge above the landing runway
-  const e = g.sched[g.si], land = g.planes.find(p => p.st === 'land');
-  const warn = !g.over && ((e && e.warned) || (land && land.ls < LAND.sScreen + 60));
-  if (warn) {
-    const lx = clamp(478 + (2155 - VIEW.cx) * viewScale(), 62 + 28, 956 - 62 - 28), pulse = 1 + 0.07 * Math.sin(now * 9);
+  // landing announcement: a black hexagon pinned to the bottom edge above the landing runway; it blinks hard on and off and is gone the instant the
+  // plane is spawned (landingIconLit in sim.js has the timing measured on the original)
+  if (landingIconLit()) {
+    const lx = clamp(478 + (2155 - VIEW.cx) * viewScale(), 62 + 28, 956 - 62 - 28);
     const sp = uiSprite('warn', 80, 80, lc => drawLandingWarning(lc, 40, 40, 24));
-    c.save(); c.translate(lx, 392); c.scale(pulse, pulse); c.drawImage(sp, -40, -40, 80, 80); c.restore();
+    c.save(); c.translate(lx, 392); c.drawImage(sp, -40, -40, 80, 80); c.restore();
   }
 
   if (g.picker) layerDraw(L_PICK, c, g.picker.flash > 0 ? 'f' : 'n', lc => drawSizePicker(lc, g.picker.flash > 0));
