@@ -35,7 +35,7 @@ function resumeGame() { setScreen('game'); APP.last = 0; resumeSounds(); }
 function leaveLevel() { G = null; setScreen('main'); }
 
 // ---- menu actions -----------------------------------------------------------------------------------
-const BACK_TO = { levels: 'main', upgrades: 'levels', records: 'main', settings: 'main' };
+const BACK_TO = { levels: 'main', brief: 'levels', upgrades: 'levels', records: 'main', settings: 'main' };
 function menuAction(id) {
   const sc = APP.screen;
   if (sc === 'confirm') {
@@ -49,11 +49,15 @@ function menuAction(id) {
     }
     return;
   }
+  if (sc === 'brief') {                                       // the level description: ОТМЕНА = back to the tiles, ОК = on to the upgrades
+    if (id === 'bno') { SND.play('back'); setScreen('levels'); } else if (id === 'bok') { SND.play('tap'); setScreen('upgrades'); }
+    return;
+  }
   if (id === 'back') { SND.play('back'); setScreen(BACK_TO[sc] || 'main'); return; }
   if (/^lv\d+$/.test(id)) {
     const n = +id.slice(2);
     if (!levelUnlocked(n)) { SND.play('error'); return; }
-    APP.lvPick = n; APP.upSel = 0; SND.play('tap'); setScreen('upgrades'); return;
+    APP.lvPick = n; APP.upSel = 0; SND.play('tap'); setScreen('brief'); return;
   }
   if (/^up\d+$/.test(id)) { APP.upSel = +id.slice(2); SND.play('tap'); APP.dirty = true; return; }
   if (/^diff[012]$/.test(id)) { SAVE.set.diff = +id.slice(4); if (G) G.diff = SAVE.set.diff; writeSave(); SND.play('tap'); APP.dyn = true; return; }

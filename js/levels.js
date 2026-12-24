@@ -28,6 +28,15 @@ const LEVEL_DEFS = [
   { n: 6, name: 'Зима скоро',     plan: { S: 3, M: 4, L: 3 }, first: 4,   gap: [20, 29], patience: 78 },
 ];
 const PLAYABLE_LEVELS = 6;
+// what the level description window says (it opens when a level is tapped, before the upgrades); \u00a0 keeps a short word with the next one
+const LEVEL_TEXT = {
+  1: 'Первый самолёт уже на\u00a0подходе. Выберите для него стоянку, проведите по\u00a0всем этапам обслуживания и\u00a0отправьте в\u00a0небо.',
+  2: 'Самолёты теперь идут один за другим. Пока вы заняты одним бортом, следующий уже заходит на\u00a0посадку. Не\u00a0заставляйте их ждать.',
+  3: 'К\u00a0малым самолётам добавились средние. Вызывая технику, выбирайте силуэт, подходящий по\u00a0размеру борта.',
+  4: 'Рабочий день в\u00a0разгаре, самолёты летят без перерыва. Нужно продержаться до\u00a0конца смены.',
+  5: 'В\u00a0небе появились крупные лайнеры. Им\u00a0нужна своя техника, так что силуэты выбирайте особенно внимательно.',
+  6: 'Близятся холода, а\u00a0рейсов всё больше. Не\u00a0давайте самолётам простаивать: ждать пассажиры не\u00a0любят.',
+};
 const DIFF_PATIENCE = [1.35, 1, 0.75], DIFF_GAP = [1.3, 1, 0.8];           // easy / normal / hard
 const BASE_REWARD = { S: 70, M: 100, L: 150 };
 const SVC_TIME = 6, STEP_TIME_REMOTE = 12, FAST = 0.6;                       // seconds; passenger steps without a jet bridge take twice as long

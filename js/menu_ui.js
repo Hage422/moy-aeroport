@@ -230,9 +230,12 @@ function glassPanel(c, W, px, py, pw, ph, pr, o = {}) {                    // fr
   c.beginPath(); c.moveTo(px, py); c.lineTo(px + pw, py); c.lineTo(px + pw, py + ph * 0.445); c.lineTo(px, py + ph * 0.46); c.closePath(); c.fill();
   c.restore();
   panelEdge(c, px, py, pw, ph, pr);
-  c.save(); c.translate(px + 31, py); c.scale(1, 0.2);                                    // little bloom on the top edge, near the left corner
-  const g = c.createRadialGradient(0, 0, 0, 0, 0, 22); g.addColorStop(0, 'rgba(220,235,255,0.62)'); g.addColorStop(0.4, 'rgba(200,220,255,0.25)'); g.addColorStop(1, 'rgba(190,210,255,0)');
-  c.fillStyle = g; c.beginPath(); c.arc(0, 0, 22, 0, TAU); c.fill(); c.restore();
+  if (o.bloom !== false) bloom(c, px + 31, py, 22);                                       // on the top edge, near the left corner
+}
+function bloom(c, x, y, r) {                                                              // a little spot of light lying on an edge
+  c.save(); c.translate(x, y); c.scale(1, 0.2);
+  const g = c.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, 'rgba(220,235,255,0.62)'); g.addColorStop(0.4, 'rgba(200,220,255,0.25)'); g.addColorStop(1, 'rgba(190,210,255,0)');
+  c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill(); c.restore();
 }
 function glassButton(c, bx, by, bw, bh, label, kind, id) {
   const red = kind === 'danger'; if (id) hit(id, bx, by, bw, bh);
@@ -320,6 +323,46 @@ function screenLevels(c, W, H) {
   topBar(c, 'Выбор уровня', undefined, SAVE.money);
   levelList().forEach((L, i) => levelCard(c, 64 + (i % 6) * 140, 62 + Math.floor(i / 6) * 162, 128, 150, L));
   txt(c, 'Пройдите уровень, чтобы открыть следующий', 478, 398, { s: 12, w: 700, a: 'center', col: PAL.muted });
+}
+
+// ---- level description window ------------------------------------------------------------------
+// Opens when a playable level is tapped, before the upgrades, as in the original: it is there at once (no animation), the level tiles
+// are gone and the picture behind is sunk into the dark. Sizes and positions are measured on the original's window.
+function briefPlane(c, k, x, y) {                            // white plane, nose up, centred on (x, y): the bigger the plane, the bigger the icon
+  const T = TYPES[k], s = { S: 10.5, M: 12.8, L: 15.8 }[k] / T.L;
+  c.save(); c.translate(x, y); c.scale(s, s); c.fillStyle = c.strokeStyle = '#ffffff'; c.lineJoin = 'round'; c.lineWidth = 0.5 / s;
+  c.beginPath(); silhouette(c, T); c.fill(); c.stroke(); c.restore();
+}
+function screenBrief(c, W, H) {
+  const n = APP.lvPick, def = LEVEL_DEFS[n - 1], px = 238.2, py = 128.5, pw = 480.5, ph = 156;
+  backdrop(c, W, H, MENU_VIEW, { blur: 4, dim: 0.5, tint: 'rgba(18,64,150,0.32)' });          // the same picture as behind the level list
+  topBar(c, 'Выбор уровня', undefined, SAVE.money);                                            // the title and the money stay, barely visible
+  c.fillStyle = 'rgba(4,8,17,0.84)'; c.fillRect(0, 0, 956, 440);
+  HITS = []; hit('blocker', 0, 0, 956, 440);
+  glassPanel(c, W, px, py, pw, ph, 8, { blur: 0, bloom: false });
+  const small = { s: 10.2, w: 500, b: 'alphabetic' }, ty = py + 38.5;                          // ty: one baseline for the number, the name and the heading
+  txt(c, String(n).padStart(2, '0'), px + 33.3, ty, { s: 24.5, w: 600, a: 'center', b: 'alphabetic' });
+  const got = levelStars(n);
+  for (let i = 0; i < 3; i++) drawStar(c, px + 33.3 + (i - 1) * 9.4, py + 53.8, 3.7, i < got);
+  txt(c, def.name, px + 70.6, ty, { s: 16.1, w: 500, b: 'alphabetic' });
+  wrapLines(c, LEVEL_TEXT[n], 10.2, 208, 500).forEach((s, i) => txt(c, s, px + 70.6, py + 84.3 + i * 11.95, small));
+  c.fillStyle = 'rgba(255,255,255,0.2)'; c.fillRect(px + 291.3, py + 21.6, 0.8, 113.6);        // thin line between the text and the goal
+  const rx = px + 317.9, iconX = rx - 2.2, rowY = py + 107.9;
+  txt(c, 'Условия победы', rx, ty, { s: 16.2, w: 500, b: 'alphabetic' });
+  (def.hold ? ['Продержаться', 'заданное время:'] : ['Обслужить заданное', 'количество самолётов:'])
+    .forEach((s, i) => txt(c, s, rx, py + 84.3 + i * 11.95, small));
+  const num = (s, x, y) => txt(c, s, x + 13.5, y + 5.2, { s: 14.3, w: 600, col: '#b9ec72', b: 'alphabetic' });
+  if (def.hold) { c.save(); c.translate(iconX, rowY); drawIcon(c, 'hourglass', 13, '#ffffff', 2.2); c.restore(); num(fmtTime(def.hold), iconX, rowY); }
+  else ['S', 'M', 'L'].filter(k => def.plan[k] > 0).forEach((k, i) => {                        // two planes to a row, as in the original
+    const x = iconX + (i % 2) * 44.3, y = rowY + Math.floor(i / 2) * 23.9;
+    briefPlane(c, k, x, y); num(String(def.plan[k]), x, y);
+  });
+  const by = py + ph + 3.7, bh = 37.6;
+  [['ОТМЕНА', '#a8b0ba', 'bno', px - 0.8, 238.2], ['ОК', '#ffffff', 'bok', px + 243, 237.5]].forEach(([label, col, id, x, w]) => {
+    glassButton(c, x, by, w, bh, '', undefined, id);
+    txt(c, label, x + w / 2, by + bh / 2 + 6.5, { s: 19, w: 500, a: 'center', col, b: 'alphabetic' });
+  });
+  bloom(c, px + 243 + 27.6, by, 18);
 }
 
 function upgCard(c, x, y, w, h, U, sel, idx) {
@@ -428,6 +471,6 @@ function screenResult(c, W, H, win) {
 function drawMenu(c, W, H, name, arg) {
   HITS = []; logical(c, W);
   c.clearRect(0, 0, W, H);
-  ({ main: screenMain, levels: screenLevels, upgrades: screenUpgrades, pause: (a, b, d) => screenPause(a, b, d, false), settings: (a, b, d) => screenSettings(a, b, d, false), records: screenRecords,
+  ({ main: screenMain, levels: screenLevels, brief: screenBrief, upgrades: screenUpgrades, pause: (a, b, d) => screenPause(a, b, d, false), settings: (a, b, d) => screenSettings(a, b, d, false), records: screenRecords,
      confirm: (a, b, d) => screenConfirm(a, b, d, arg), win: (a, b, d) => screenResult(a, b, d, true), loss: (a, b, d) => screenResult(a, b, d, false) })[name](c, W, H);
 }
