@@ -75,7 +75,7 @@ function menuAction(id) {
       break;
     }
     case 'start': SND.play('tap'); startLevel(APP.lvPick); break;
-    case 'next': SND.play('tap'); if (G.n < PLAYABLE_LEVELS) { APP.lvPick = G.n + 1; APP.upSel = 0; setScreen('upgrades'); } else setScreen('levels'); break;
+    case 'next': SND.play('tap'); if (G.n < PLAYABLE_LEVELS) { APP.lvPick = G.n + 1; APP.upSel = 0; setScreen('brief'); } else setScreen('levels'); break;   // the next level's description first, as in the original
     case 'again': SND.play('tap'); APP.lvPick = G.n; APP.upSel = 0; setScreen('upgrades'); break;
     case 'ver': {                                            // five quick taps = +5000 DME€ (test money)
       const t = performance.now(); APP.verTaps = APP.verTaps.filter(q => t - q < 2500); APP.verTaps.push(t);
