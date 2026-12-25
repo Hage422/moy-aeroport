@@ -463,11 +463,11 @@ function screenResult(c, W, H, win) {
     txt(c, k[0], x + 68, py + 160, { s: 9.5, w: 800, a: 'center', col: PAL.muted, sp: 1.4 });
     txt(c, k[1], x + 68, py + 178, { s: 16, w: 800, a: 'center', col: k[2] });
   });
-  if (win) { mButton(c, px + 26, py + 212, 210, 50, 'Далее', { kind: 'primary', fs: 18, icon: 'play', is: 18, id: 'next' }); mButton(c, px + 244, py + 212, 210, 50, 'Ещё раз', { kind: 'dark', fs: 18, id: 'again' }); }
-  else {                                                                              // on a loss: back to the menu, the next level (locked), once more
-    [['Меню', { kind: 'dark', id: 'home' }], ['Далее', { kind: 'off', icon: 'lock', is: 18 }], ['Ещё раз', { kind: 'primary', id: 'again' }]]
-      .forEach(([label, o], i) => mButton(c, px + 26 + i * 146, py + 212, 136, 50, label, { fs: 18, ...o }));
-  }
+  // three buttons: back to the menu, the next level (locked after a loss), once more
+  [['Меню', { kind: 'dark', id: 'home' }],
+   ['Далее', win ? { kind: 'primary', icon: 'play', is: 18, id: 'next' } : { kind: 'off', icon: 'lock', is: 18 }],
+   ['Ещё раз', { kind: win ? 'dark' : 'primary', id: 'again' }]]
+    .forEach(([label, o], i) => mButton(c, px + 26 + i * 146, py + 212, 136, 50, label, { fs: 18, ...o }));
 }
 
 // draws one menu screen into context c (logical transform already set); fills HITS
